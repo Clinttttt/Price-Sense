@@ -266,7 +266,23 @@
                   @for (commodity of group.commodities; track commodity.id) {
                     <tr>
                       <td class="font-medium text-ink-900">
-                        {{ commodity.name }}
+                        @if (commodity.observationCount > 0) {
+                          <!--
+                            Only linked when there is something to analyse. A link to an empty chart
+                            teaches a reader that the platform is broken rather than that this
+                            commodity has no records yet.
+                          -->
+                          <a
+                            [routerLink]="['/intelligence']"
+                            [queryParams]="{ commodityId: commodity.id }"
+                            class="text-primary hover:underline"
+                            [attr.title]="'Open price intelligence for ' + commodity.name"
+                          >
+                            {{ commodity.name }}
+                          </a>
+                        } @else {
+                          {{ commodity.name }}
+                        }
                         @if (commodity.note) {
                           <span
                             class="ml-1 inline-flex align-middle text-ink-400"

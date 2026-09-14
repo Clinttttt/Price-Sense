@@ -73,19 +73,19 @@
           </span>
         </div>
         <ps-metric
-          label="Cheapest in cluster"
+          label="Cheapest of the five"
           [value]="formatNumber(data.standing.cheapestCount) + ' of ' + formatNumber(data.standing.commoditiesCompared)"
           caption="commodities"
           [compact]="true"
         />
         <ps-metric
-          label="Dearest in cluster"
+          label="Dearest of the five"
           [value]="formatNumber(data.standing.dearestCount) + ' of ' + formatNumber(data.standing.commoditiesCompared)"
           caption="commodities"
           [compact]="true"
         />
         <div class="flex flex-col gap-1">
-          <span class="ps-label">Versus cluster average</span>
+          <span class="ps-label">Versus CARCANMADCARLAN average</span>
           <span class="ps-metric" style="font-size: 1.125rem">
             <ps-delta [value]="data.standing.averageDeviationFromClusterPercent" />
           </span>
@@ -458,7 +458,7 @@
                 <th scope="col">Group</th>
                 <th scope="col" class="num">Price</th>
                 <th scope="col">Rank</th>
-                <th scope="col" class="num">vs cluster</th>
+                <th scope="col" class="num"><abbr title="Deviation from the average of the five municipalities, measured on price levels" class="cursor-help border-b border-dotted border-ink-400 no-underline">vs five-town avg</abbr></th>
                 <th scope="col" class="num">Province</th>
                 <th scope="col" class="num">vs province</th>
               </tr>

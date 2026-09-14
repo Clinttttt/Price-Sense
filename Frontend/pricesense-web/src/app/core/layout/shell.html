@@ -13,6 +13,28 @@
       </span>
     </div>
 
+    <!--
+      Dataset provenance, stated on every page rather than only on the data pages. A figure captured
+      from this interface should never be separable from what kind of figure it is.
+    -->
+    @if (dataStatus(); as status) {
+      <a
+        routerLink="/data/sources"
+        class="flex flex-col gap-1 border-b border-ink-100 px-4 py-3 transition-colors hover:bg-ink-50"
+        [attr.title]="status.detail"
+      >
+        <span
+          class="ps-badge self-start"
+          [class.ps-badge-accent]="status.tone === 'accent'"
+          [class.ps-badge-primary]="status.tone === 'primary'"
+          [class.ps-badge-neutral]="status.tone === 'neutral'"
+        >
+          {{ status.label }}
+        </span>
+        <span class="text-2xs leading-snug text-ink-500">{{ status.detail }}</span>
+      </a>
+    }
+
     <nav class="flex flex-1 flex-col gap-0.5 p-2" aria-label="Main">
       @for (item of navigation; track item.path) {
         @if (item.startsGroup) {

@@ -77,6 +77,27 @@
   } @else if (report.hasValue()) {
     @let data = report.value();
 
+    <!--
+      What the word means, stated before any figure. "Anomaly" reads as accusation to anyone who has
+      not met the statistical sense of it, and this page is meant to be read by market officers.
+    -->
+    <section class="ps-card mb-4" aria-label="How to read this page">
+      <div class="flex flex-col gap-2 p-4">
+        <p class="text-sm leading-relaxed text-ink-700">
+          An anomaly here means one thing only: a month-to-month price change that was
+          <strong class="font-medium text-ink-900">unusual for that commodity's own history</strong>.
+          Onions moving 30% is ordinary; rice moving 30% is not, and the same threshold cannot serve
+          both. Each series is judged against itself.
+        </p>
+        <p class="text-sm leading-relaxed text-ink-600">
+          It does <strong class="font-medium text-ink-800">not</strong> mean the price is wrong, that
+          anyone did anything improper, or that a rule was broken. A flag is a prompt to look, not a
+          finding. Real supply shocks, harvest timing, storms and fuel costs all produce genuine
+          movements that this page will flag, correctly.
+        </p>
+      </div>
+    </section>
+
     <section class="ps-card mb-4" aria-label="Detection summary">
       <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-5">
         <ps-metric
@@ -137,7 +158,13 @@
                 <th scope="col" class="num">From</th>
                 <th scope="col" class="num">To</th>
                 <th scope="col" class="num">Change</th>
-                <th scope="col" class="num">Z-score</th>
+                <th scope="col" class="num">
+                  <abbr
+                    title="Modified Z-score: how far this month's change sits from the commodity's typical change, measured in median absolute deviations. 3.5 is the flagging threshold."
+                    class="cursor-help border-b border-dotted border-ink-400 no-underline"
+                    >How unusual</abbr
+                  >
+                </th>
                 <th scope="col">Severity</th>
               </tr>
             </thead>

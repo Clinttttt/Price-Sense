@@ -18,10 +18,68 @@
     @let data = overview.value();
     @let cover = data.coverage;
 
-    <!-- Coverage strip. Stated first because every figure below is only as good
-         as the history behind it. -->
+    <!--
+      Market signal first, coverage second. The dataset counts matter, but a reader arriving here
+      needs to know what moved before they need to know how many rows are behind it.
+    -->
+    <section class="ps-card mb-4" aria-label="What moved">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">What moved</h2>
+          <p class="ps-card-subtitle">
+            Across the five municipalities, as of
+            <strong class="font-medium text-ink-700">{{ formatPeriod(data.latestPeriod) }}</strong
+            >. Monthly observations, not live market prices.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 lg:grid-cols-4">
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Average change</span>
+          <span class="ps-metric">
+            <ps-delta [value]="data.averageYearOverYearPercent" [large]="true" />
+          </span>
+          <span class="text-xs text-ink-500">year on year, all eligible series</span>
+        </div>
+
+        @if (largestIncrease(); as top) {
+          <div class="flex flex-col gap-1">
+            <span class="ps-label">Largest increase</span>
+            <span class="ps-metric">
+              <ps-delta [value]="top.changePercent" [large]="true" />
+            </span>
+            <span class="truncate text-xs text-ink-500" [attr.title]="top.commodityName">
+              {{ top.commodityName }}
+            </span>
+          </div>
+        } @else {
+          <ps-metric label="Largest increase" value="—" caption="nothing rose in the window" />
+        }
+
+        @if (mostVolatile(); as top) {
+          <div class="flex flex-col gap-1">
+            <span class="ps-label">Most volatile</span>
+            <span class="ps-metric tnum">{{ formatNumber(top.volatilityPercent, 1) }}%</span>
+            <span class="truncate text-xs text-ink-500" [attr.title]="top.commodityName">
+              {{ top.commodityName }}
+            </span>
+          </div>
+        } @else {
+          <ps-metric label="Most volatile" value="—" caption="not enough history" />
+        }
+
+        <ps-metric
+          label="Notable movements"
+          [value]="formatNumber(severeAnomalyCount())"
+          caption="high or severe, recent months"
+        />
+      </div>
+    </section>
+
+    <!-- Coverage, demoted: it qualifies the figures above rather than competing with them. -->
     <section class="ps-card mb-4" aria-label="Dataset coverage">
-      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-6">
+      <div class="grid grid-cols-2 gap-x-6 gap-y-4 p-4 md:grid-cols-3 lg:grid-cols-5">
         <ps-metric
           label="Historical records"
           [value]="formatNumber(cover.totalObservations)"
@@ -43,19 +101,12 @@
           [value]="formatNumber(data.seriesMeasured)"
           caption="commodity × municipality"
         />
-        <div class="flex flex-col gap-1">
-          <span class="ps-label">Average change</span>
-          <span class="ps-metric">
-            <ps-delta [value]="data.averageYearOverYearPercent" [large]="true" />
-          </span>
-          <span class="text-xs text-ink-500">year on year</span>
-        </div>
       </div>
 
       <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
-        Prices are monthly observations. The most recent period on record is
-        <strong class="font-medium text-ink-700">{{ formatPeriod(data.latestPeriod) }}</strong
-        >; figures are not live market prices.
+        Every figure above is computed from these observations by a documented formula. Coverage sets
+        the limit: a statistic with too little history is reported as insufficient rather than
+        estimated.
       </p>
     </section>
 

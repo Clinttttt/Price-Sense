@@ -179,6 +179,30 @@ export class DashboardPage {
     return severity === 'Severe' || severity === 'High' ? 'ps-badge-rise' : 'ps-badge-neutral';
   }
 
+  /**
+   * The single largest year-on-year rise, or null when nothing rose.
+   *
+   * Read from the movement list the API already ranked rather than re-sorted here, so the headline
+   * and the table below it can never disagree.
+   */
+  protected readonly largestIncrease = computed(() => {
+    const items = this.overview.value()?.mostIncreased ?? [];
+    const top = items[0];
+
+    return top !== undefined && top.changePercent > 0 ? top : null;
+  });
+
+  /** The most volatile commodity, by the same ranking the panel below uses. */
+  protected readonly mostVolatile = computed(() => this.overview.value()?.mostVolatile[0] ?? null);
+
+  /** How many of the recent anomalies fall in the two highest severity bands. */
+  protected readonly severeAnomalyCount = computed(
+    () =>
+      (this.overview.value()?.recentAnomalies ?? []).filter(
+        (item) => item.severity === 'Severe' || item.severity === 'High',
+      ).length,
+  );
+
   protected volatilityBadge(className: string): string {
     return className === 'VeryHigh' || className === 'High'
       ? 'ps-badge-accent'

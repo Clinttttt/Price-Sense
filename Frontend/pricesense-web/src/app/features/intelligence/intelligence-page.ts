@@ -7,6 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { httpResource } from '@angular/common/http';
 import { ReferenceStore } from '@core/reference/reference-store';
 import { Delta, Metric } from '@shared/figures';
@@ -41,6 +42,7 @@ import { AnalyticsSummary } from './intelligence.model';
   templateUrl: './intelligence-page.html',
 })
 export class IntelligencePage {
+  private readonly route = inject(ActivatedRoute);
   protected readonly reference = inject(ReferenceStore);
 
   /** Chart instances, so their rendered output can be saved as an image. */
@@ -93,8 +95,18 @@ export class IntelligencePage {
   constructor() {
     void this.reference.load();
 
-    // Default to the first commodity that actually has observations, so the page
-    // renders a real card on first load rather than an empty selector.
+    // A commodity may arrive from the route, so the catalogue can hand a reader straight to the
+    // analysis for the row they were looking at. Read once rather than kept in sync: after arriving,
+    // the selector owns the choice, and rewriting the URL on every change would make the back button
+    // step through selections instead of leaving the page.
+    const requested = Number(this.route.snapshot.queryParamMap.get('commodityId'));
+
+    if (Number.isInteger(requested) && requested > 0) {
+      this.commodityId.set(requested);
+    }
+
+    // Otherwise default to the first commodity that actually has observations, so the page renders a
+    // real card on first load rather than an empty selector.
     effect(() => {
       const commodities = this.reference.selectableCommodities();
 

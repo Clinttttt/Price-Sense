@@ -7,8 +7,8 @@
   @if (reference.isLoading()) {
     <div class="ps-card"><ps-loading [lines]="6" /></div>
   } @else {
-    <!-- Cluster totals -->
-    <section class="ps-card mb-4" aria-label="Cluster totals">
+    <!-- CARCANMADCARLAN totals -->
+    <section class="ps-card mb-4" aria-label="CARCANMADCARLAN totals">
       <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-5">
         <ps-metric label="Municipalities" [value]="formatNumber(reference.municipalities().length)" caption="all coastal" />
         <ps-metric label="Population" [value]="formatNumber(totals().population)" caption="2024 census" />
@@ -28,7 +28,7 @@
           Population and households are the 2024 Census of Population, declared official in July 2025.
           Land area is the 2015 census. Income class follows the Republic Act 11964 reclassification
           effective 1 January 2025. Poverty incidence is the 2023 municipal estimate. All figures are
-          from the Philippine Statistics Authority; the cluster totals above are summed from the five
+          from the Philippine Statistics Authority; the totals above are summed from the five
           municipal figures rather than taken from a published aggregate.
         </p>
       </div>
@@ -74,6 +74,38 @@
             </div>
             <span class="ps-badge ps-badge-neutral">{{ item.code }}</span>
           </div>
+
+          <!--
+            Monitoring state first. This is a price platform, so what a reader needs from a town is
+            what its price record looks like; the census figures are context for that, not the point.
+          -->
+          <div class="grid grid-cols-3 gap-x-4 border-b border-ink-100 px-4 py-3">
+            <div class="flex flex-col gap-0.5">
+              <span class="ps-label">Latest month</span>
+              <span class="tnum text-sm font-semibold text-ink-900">
+                {{ item.latestPeriod ? formatPeriod(item.latestPeriod) : '—' }}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="ps-label">Price records</span>
+              <span class="tnum text-sm font-semibold text-ink-900">
+                {{ formatNumber(item.observationCount) }}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="ps-label">Covering</span>
+              <span class="tnum text-sm text-ink-800">
+                @if (item.earliestPeriod) {
+                  {{ formatPeriod(item.earliestPeriod) }} –
+                  {{ formatPeriod(item.latestPeriod) }}
+                } @else {
+                  No records yet
+                }
+              </span>
+            </div>
+          </div>
+
+          <p class="px-4 pt-3 ps-label">Municipal context</p>
 
           <dl class="grid grid-cols-2 gap-x-4 gap-y-2 p-4 text-sm">
             <div class="flex flex-col gap-0.5">
@@ -129,12 +161,7 @@
           <div class="border-t border-ink-100 px-4 py-2.5">
             <div class="flex items-center justify-between gap-2">
               <p class="text-xs text-ink-500">
-                @if (item.earliestPeriod) {
-                  {{ formatNumber(item.observationCount) }} price records,
-                  {{ formatPeriod(item.earliestPeriod) }} – {{ formatPeriod(item.latestPeriod) }}
-                } @else {
-                  No price records yet
-                }
+                Trend, volatility, pressure and anomalies for this town
               </p>
               <a
                 [routerLink]="['/municipalities', item.slug]"

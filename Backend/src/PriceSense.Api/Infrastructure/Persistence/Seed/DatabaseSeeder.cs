@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using PriceSense.Api.Domain;
@@ -44,7 +44,7 @@ public sealed class DatabaseSeeder(
     TimeProvider timeProvider,
     ILogger<DatabaseSeeder> logger)
 {
-    public const string SyntheticProvider = "Synthetic — Demo";
+    public const string SyntheticProvider = DatasetImport.SyntheticProvider;
 
     /// <summary>Fixed so the generated dataset is identical everywhere. Never randomise this.</summary>
     private const int RandomSeed = 20260913;

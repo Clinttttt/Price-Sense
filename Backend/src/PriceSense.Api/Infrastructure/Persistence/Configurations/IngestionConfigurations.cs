@@ -11,6 +11,10 @@ internal sealed class DatasetImportConfiguration : IEntityTypeConfiguration<Data
         builder.ToTable("dataset_imports");
 
         builder.HasKey(import => import.Id);
+
+        // Derived from SourceProvider. Queries that need it in SQL compare against
+        // DatasetImport.SyntheticProvider directly, which EF can translate.
+        builder.Ignore(import => import.IsSynthetic);
         builder.Property(import => import.Id).ValueGeneratedNever();
 
         builder.Property(import => import.FileName).HasMaxLength(260).IsRequired();

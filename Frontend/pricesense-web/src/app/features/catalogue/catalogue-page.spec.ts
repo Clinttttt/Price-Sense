@@ -69,6 +69,8 @@ describe('CataloguePage', () => {
     // The component loads reference data in its constructor.
     http.expectOne('/api/municipalities').flush([]);
     http.expectOne('/api/commodities').flush(catalogue);
+    // The shell requests dataset provenance through the same store, so the call must be satisfied.
+    http.expectOne('/api/dataset/status').flush(null);
 
     await fixture.whenStable();
   });

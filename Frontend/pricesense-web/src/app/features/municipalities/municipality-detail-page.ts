@@ -316,7 +316,7 @@ export class MunicipalityDetailPage {
       { header: 'Period', value: () => data.coverage.latestPeriod?.slice(0, 7) ?? '' },
       { header: 'Price', value: (row) => row.price.toFixed(2) },
       { header: 'Unit', value: (row) => row.unit },
-      { header: 'RankInCluster', value: (row) => `${row.rank} of ${row.ofMunicipalities}` },
+      { header: 'RankAcrossMunicipalities', value: (row) => `${row.rank} of ${row.ofMunicipalities}` },
       { header: 'VsClusterPercent', value: (row) => row.deviationFromClusterPercent.toFixed(2) },
       { header: 'ProvincialPrice', value: (row) => row.provincialPrice?.toFixed(2) ?? '' },
       {

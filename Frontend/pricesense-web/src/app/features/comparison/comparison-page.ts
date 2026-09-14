@@ -156,7 +156,7 @@ export class ComparisonPage {
                 yAxis: data.averagePrice,
                 lineStyle: { color: CHART.accent, type: 'dashed', width: 1 },
                 label: {
-                  formatter: `cluster average ${formatMoney(data.averagePrice)}`,
+                  formatter: `CARCANMADCARLAN average ${formatMoney(data.averagePrice)}`,
                   position: 'insideEndTop',
                   color: CHART.accent,
                   fontSize: 10,
@@ -231,7 +231,7 @@ export class ComparisonPage {
       { header: 'Period', value: () => data.comparisonPeriod.slice(0, 7) },
       { header: 'Price', value: (row) => row.price?.toFixed(2) ?? '' },
       { header: 'Unit', value: () => data.unit },
-      { header: 'ClusterAverage', value: () => data.averagePrice.toFixed(2) },
+      { header: 'CarcanmadcarlanAverage', value: () => data.averagePrice.toFixed(2) },
       { header: 'ProvincialBenchmark', value: () => provincial?.toFixed(2) ?? '' },
       {
         header: 'DeviationFromAveragePercent',

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Commodity, Municipality, ReferenceStore } from './reference-store';
+import { Commodity, DatasetStatus, Municipality, ReferenceStore } from './reference-store';
 
 function commodity(overrides: Partial<Commodity> = {}): Commodity {
   return {
@@ -47,6 +47,22 @@ function municipality(overrides: Partial<Municipality> = {}): Municipality {
   };
 }
 
+function datasetStatus(overrides: Partial<DatasetStatus> = {}): DatasetStatus {
+  return {
+    localDataKind: 'DemonstrationOnly',
+    municipalObservations: 19_720,
+    demonstrationObservations: 19_720,
+    authorizedObservations: 0,
+    earliestLocalPeriod: '2021-01-01',
+    latestLocalPeriod: '2026-08-01',
+    municipalitiesReportingLatest: 5,
+    municipalitiesTotal: 5,
+    latestBenchmarkPeriod: '2026-08-01',
+    lastImportedAt: '2026-09-13T16:37:48Z',
+    ...overrides,
+  };
+}
+
 describe('ReferenceStore', () => {
   let store: ReferenceStore;
   let http: HttpTestingController;
@@ -70,6 +86,7 @@ describe('ReferenceStore', () => {
 
     http.expectOne('/api/municipalities').flush(municipalities);
     http.expectOne('/api/commodities').flush(commodities);
+    http.expectOne('/api/dataset/status').flush(datasetStatus());
 
     await promise;
   }
@@ -77,6 +94,41 @@ describe('ReferenceStore', () => {
   it('starts empty and not ready', () => {
     expect(store.commodities()).toEqual([]);
     expect(store.isReady()).toBe(false);
+  });
+
+  describe('dataset status', () => {
+    it('is null before anything is loaded, so the shell shows no claim', () => {
+      // Asserting "authorized" or "demonstration" before the answer is known would be a guess.
+      expect(store.datasetStatus()).toBeNull();
+    });
+
+    it('reports the provenance the API computed', async () => {
+      await load([commodity()]);
+
+      expect(store.datasetStatus()?.localDataKind).toBe('DemonstrationOnly');
+      expect(store.datasetStatus()?.demonstrationObservations).toBe(19_720);
+      expect(store.datasetStatus()?.authorizedObservations).toBe(0);
+    });
+
+    it('carries an authorized status through unchanged', async () => {
+      // The store must not interpret or soften the kind; it is the API's computation to make.
+      const promise = store.load(true);
+
+      http.expectOne('/api/municipalities').flush([municipality()]);
+      http.expectOne('/api/commodities').flush([commodity()]);
+      http.expectOne('/api/dataset/status').flush(
+        datasetStatus({
+          localDataKind: 'Authorized',
+          demonstrationObservations: 0,
+          authorizedObservations: 240,
+        }),
+      );
+
+      await promise;
+
+      expect(store.datasetStatus()?.localDataKind).toBe('Authorized');
+      expect(store.datasetStatus()?.demonstrationObservations).toBe(0);
+    });
   });
 
   it('loads both lists and reports ready', async () => {
@@ -93,6 +145,7 @@ describe('ReferenceStore', () => {
 
     http.expectOne('/api/municipalities').error(new ProgressEvent('network'));
     http.expectOne('/api/commodities').flush([]);
+    http.expectOne('/api/dataset/status').flush(datasetStatus());
 
     await promise;
 

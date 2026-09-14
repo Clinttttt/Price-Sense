@@ -40,10 +40,27 @@ public sealed class DatasetImport
 
     public Guid Id { get; private set; }
 
+    /// <summary>
+    /// The provider string that marks a generated demonstration history rather than collected records.
+    /// </summary>
+    /// <remarks>
+    /// This lives on the entity rather than in the seeder because it is a provenance fact the rest of
+    /// the system has to reason about: the dataset-status indicator asks whether any municipal figure on
+    /// screen is generated, and it must answer from the data instead of from a hardcoded flag. Comparing
+    /// against this constant is translatable to SQL, so the question can be asked of the database.
+    /// </remarks>
+    public const string SyntheticProvider = "Synthetic — Demo";
+
     public string FileName { get; private set; }
 
     /// <summary>Who the records came from, e.g. a municipal office or <c>Synthetic — Demo</c>.</summary>
     public string SourceProvider { get; private set; }
+
+    /// <summary>
+    /// Whether this import carries generated figures. Use <see cref="SyntheticProvider"/> directly in
+    /// LINQ-to-Entities predicates; this property is for code that already holds the entity.
+    /// </summary>
+    public bool IsSynthetic => SourceProvider == SyntheticProvider;
 
     /// <summary>Caller-supplied release or revision label for the source dataset.</summary>
     public string DatasetVersion { get; private set; }

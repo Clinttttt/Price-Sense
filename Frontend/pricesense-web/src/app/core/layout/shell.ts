@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStore } from '@core/auth/auth-store';
+import { ReferenceStore } from '@core/reference/reference-store';
 import { Icon, IconName } from '@shared/icon';
 
 interface NavItem {
@@ -10,6 +11,18 @@ interface NavItem {
   readonly description: string;
   /** Starts a new visual group. Analysis views sit above reference views. */
   readonly startsGroup?: boolean;
+}
+
+/** How the provenance of the loaded municipal records should be announced. */
+interface DataStatusBadge {
+  readonly label: string;
+  readonly detail: string;
+  readonly tone: 'accent' | 'primary' | 'neutral';
+}
+
+/** Thousands separators, so a five-figure observation count stays readable in a narrow sidebar. */
+function formatCount(value: number): string {
+  return new Intl.NumberFormat('en-PH').format(value);
 }
 
 /**
@@ -27,7 +40,59 @@ interface NavItem {
 })
 export class Shell {
   private readonly router = inject(Router);
+  private readonly reference = inject(ReferenceStore);
   protected readonly auth = inject(AuthStore);
+
+  constructor() {
+    // The shell needs the dataset status on every page, and the store is idempotent, so requesting it
+    // here means no individual page has to remember to.
+    void this.reference.load();
+  }
+
+  /**
+   * The provenance of the municipal records currently loaded.
+   *
+   * Derived from the API's own count of which imports produced the observations, so it changes by
+   * itself when authorized records replace the demonstration history. Nothing here is configured: a
+   * hardcoded label would keep claiming "demonstration" long after it stopped being true, or worse,
+   * stop claiming it while generated figures were still on screen.
+   */
+  protected readonly dataStatus = computed<DataStatusBadge | null>(() => {
+    const status = this.reference.datasetStatus();
+
+    if (status === null) {
+      return null;
+    }
+
+    switch (status.localDataKind) {
+      case 'DemonstrationOnly':
+        return {
+          label: 'Demonstration data',
+          detail: 'Municipal prices are generated, not collected',
+          tone: 'accent',
+        };
+      case 'Mixed':
+        return {
+          label: 'Partly demonstration data',
+          detail: `${formatCount(status.authorizedObservations)} collected, ${formatCount(
+            status.demonstrationObservations,
+          )} generated`,
+          tone: 'accent',
+        };
+      case 'Authorized':
+        return {
+          label: 'Authorized local data',
+          detail: `${formatCount(status.authorizedObservations)} collected observations`,
+          tone: 'primary',
+        };
+      case 'Empty':
+        return {
+          label: 'No local data',
+          detail: 'Import a collection sheet to begin',
+          tone: 'neutral',
+        };
+    }
+  });
 
   protected readonly navigation: readonly NavItem[] = [
     {

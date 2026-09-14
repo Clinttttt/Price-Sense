@@ -49,6 +49,28 @@ export interface Commodity {
   readonly latestPeriod: string | null;
 }
 
+/**
+ * What kind of municipal price records the platform is currently serving.
+ *
+ * Computed by the API from the provenance of the imports that own the observations, never configured.
+ * `DemonstrationOnly` must remain visible in the interface: a screenshot of a generated price is
+ * indistinguishable from a real one unless the interface says which it is.
+ */
+export type LocalDataKind = 'Empty' | 'DemonstrationOnly' | 'Mixed' | 'Authorized';
+
+export interface DatasetStatus {
+  readonly localDataKind: LocalDataKind;
+  readonly municipalObservations: number;
+  readonly demonstrationObservations: number;
+  readonly authorizedObservations: number;
+  readonly earliestLocalPeriod: string | null;
+  readonly latestLocalPeriod: string | null;
+  readonly municipalitiesReportingLatest: number;
+  readonly municipalitiesTotal: number;
+  readonly latestBenchmarkPeriod: string | null;
+  readonly lastImportedAt: string | null;
+}
+
 export interface CommodityGroup {
   readonly category: string;
   readonly label: string;
@@ -89,6 +111,7 @@ export class ReferenceStore {
 
   private readonly municipalitiesSignal = signal<readonly Municipality[]>([]);
   private readonly commoditiesSignal = signal<readonly Commodity[]>([]);
+  private readonly datasetStatusSignal = signal<DatasetStatus | null>(null);
   private readonly loadingSignal = signal(false);
   private readonly errorSignal = signal<string | null>(null);
 
@@ -96,6 +119,7 @@ export class ReferenceStore {
 
   readonly municipalities = computed(() => this.municipalitiesSignal());
   readonly commodities = computed(() => this.commoditiesSignal());
+  readonly datasetStatus = computed(() => this.datasetStatusSignal());
   readonly isLoading = computed(() => this.loadingSignal());
   readonly error = computed(() => this.errorSignal());
   readonly isReady = computed(
@@ -149,13 +173,15 @@ export class ReferenceStore {
     this.errorSignal.set(null);
 
     try {
-      const [municipalities, commodities] = await Promise.all([
+      const [municipalities, commodities, datasetStatus] = await Promise.all([
         firstValueFrom(this.http.get<Municipality[]>('/api/municipalities')),
         firstValueFrom(this.http.get<Commodity[]>('/api/commodities')),
+        firstValueFrom(this.http.get<DatasetStatus>('/api/dataset/status')),
       ]);
 
       this.municipalitiesSignal.set(municipalities);
       this.commoditiesSignal.set(commodities);
+      this.datasetStatusSignal.set(datasetStatus);
       this.loaded = true;
     } catch {
       this.errorSignal.set('Could not load commodities and municipalities.');
