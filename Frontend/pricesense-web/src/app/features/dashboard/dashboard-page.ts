@@ -11,6 +11,7 @@ import { CHART, baseChartOption, categoryAxis, valueAxis } from '@shared/chart/c
 import { formatDateTime, formatMoney, formatNumber, formatPeriod, humanizeEnum } from '@shared/format';
 import type { EChartsOption } from 'echarts';
 import { DashboardOverview } from '@core/analytics/overview.model';
+import { CoverageMatrix } from './coverage.model';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -32,6 +33,17 @@ export class DashboardPage {
   private readonly reference = inject(ReferenceStore);
 
   protected readonly overview = httpResource<DashboardOverview>(() => '/api/dashboard/overview');
+
+  /**
+   * Reporting completeness for the latest month, loaded separately from the overview.
+   *
+   * Its own request because it answers a different question and because a failure here should not blank
+   * the dashboard: not knowing how complete the month is, is far less serious than not knowing what
+   * moved.
+   */
+  protected readonly coverageMatrix = httpResource<CoverageMatrix>(
+    () => '/api/dataset/coverage-matrix',
+  );
 
   protected readonly formatMoney = formatMoney;
   protected readonly formatNumber = formatNumber;
@@ -174,6 +186,25 @@ export class DashboardPage {
 
     return option;
   });
+
+  /**
+   * Shading for one coverage cell.
+   *
+   * Three steps only, and project tokens rather than a colour ramp: the question is "is anything
+   * missing", not "rank these towns". A gradient would invite reading precision into a completeness
+   * figure that is really just complete, partial, or absent.
+   */
+  protected coverageTone(percent: number): string {
+    if (percent >= 100) {
+      return 'bg-primary-soft text-primary';
+    }
+
+    if (percent === 0) {
+      return 'bg-ink-100 text-ink-400';
+    }
+
+    return 'bg-ink-50 text-ink-700';
+  }
 
   protected severityBadge(severity: string): string {
     return severity === 'Severe' || severity === 'High' ? 'ps-badge-rise' : 'ps-badge-neutral';

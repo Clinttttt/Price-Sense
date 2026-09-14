@@ -110,6 +110,91 @@
       </p>
     </section>
 
+    <!--
+      Reporting completeness. Every comparison on the other pages assumes the five towns reported the
+      same basket; this is where that assumption is checked rather than trusted.
+    -->
+    @if (coverageMatrix.hasValue()) {
+      @let grid = coverageMatrix.value();
+
+      <section class="ps-card mb-4" aria-label="Reporting completeness">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Reporting completeness</h2>
+            <p class="ps-card-subtitle">
+              Commodities recorded against commodities monitored, for
+              <strong class="font-medium text-ink-700">{{ formatPeriod(grid.period) }}</strong
+              >. A comparison between two towns is only as fair as the baskets behind it.
+            </p>
+          </div>
+          <span
+            class="ps-badge"
+            [class.ps-badge-primary]="grid.isComplete"
+            [class.ps-badge-accent]="!grid.isComplete"
+          >
+            {{ formatNumber(grid.reported) }} / {{ formatNumber(grid.monitored) }}
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th scope="col">Municipality</th>
+                @for (category of grid.categories; track category) {
+                  <th scope="col" class="num">{{ humanizeEnum(category) }}</th>
+                }
+                <th scope="col" class="num">All</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of grid.municipalities; track row.municipalityId) {
+                <tr>
+                  <td class="font-medium text-ink-900">
+                    <a
+                      [routerLink]="['/municipalities', row.municipalitySlug]"
+                      class="text-primary hover:underline"
+                    >
+                      {{ row.municipalityName }}
+                    </a>
+                  </td>
+                  @for (cell of row.cells; track cell.category) {
+                    <td class="num">
+                      <span
+                        class="inline-block min-w-11 rounded px-1.5 py-0.5 tnum text-xs"
+                        [class]="coverageTone(cell.completenessPercent)"
+                        [attr.title]="
+                          cell.reported +
+                          ' of ' +
+                          cell.monitored +
+                          ' ' +
+                          humanizeEnum(cell.category) +
+                          ' commodities recorded'
+                        "
+                      >
+                        {{ cell.reported }}/{{ cell.monitored }}
+                      </span>
+                    </td>
+                  }
+                  <td class="num tnum font-medium text-ink-900">
+                    {{ row.completenessPercent }}%
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (!grid.isComplete) {
+          <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-600">
+            Some commodities were not recorded in this month. A municipality missing an entry is left
+            out of that commodity's average rather than counted as zero, so a gap narrows the
+            comparison instead of distorting it.
+          </p>
+        }
+      </section>
+    }
+
     <!-- Movement and volatility -->
     <div class="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
       <section class="ps-card" aria-label="Largest year-on-year movements">

@@ -178,11 +178,11 @@ code change. Set `Seed:Enabled` to `false` to start with an empty history.
 ```powershell
 cd Backend
 dotnet build
-dotnet test                     # 269 tests
+dotnet test                     # 288 tests
 
 cd ..\Frontend\pricesense-web
 npm run build
-npx ng test --watch=false       # 115 tests
+npx ng test --watch=false       # 118 tests
 ```
 
 The analytics tests carry hand-computed expected values rather than recorded output, so they check
@@ -222,6 +222,34 @@ Agusan del Norte with 23,304 — and PSA's national poverty file lists seven. Ev
 scoped by province or PSGC. Separately, PSA's file server returns 403 to automated requests, which is
 why OpenSTAT and an archived copy of PSA's own poverty workbook are the retrieval routes rather than
 the PSA website.
+
+---
+
+## Is the comparison fair?
+
+Every cross-municipality figure assumes the five towns reported roughly the same basket. That
+assumption is usually left unstated, so the platform publishes it. The dashboard carries a
+**reporting completeness** matrix — commodities recorded against commodities monitored, per
+municipality and per commodity group, for the latest month — so a reader can see whether a gap
+explains a difference before attributing it to the market. A municipality missing an entry is left
+out of that commodity's average rather than counted as zero, which narrows the comparison instead of
+distorting it.
+
+The comparison page carries the complementary view: **price position across every commodity**, each
+municipality's distance from the five-town average, for the whole basket at once. It answers the
+question the single-commodity chart cannot — is this town consistently dearer, or was that one
+commodity? A town 4% above on forty commodities is a different finding from one 30% above on two.
+
+Deviation there is measured on **price levels, deliberately not on an index**. Indexing each
+commodity to its own base cancels the constant multiplier that separates the municipalities: on the
+index, Cantilan reads 97.78 against Lanuza's 97.74 and the five towns plot almost on top of each
+other. Levels keep the difference. The cost is that levels cannot be averaged across commodities — a
+peso on rice is not a peso on shrimp — so the per-municipality summary averages the *percentage*
+deviations instead, which is tested.
+
+Two rules keep the standings honest, both of them tested: a **tie is not a win**, and a **sole
+reporter is never "the cheapest"**. Counting either would rank a town on the strength of missing data
+rather than low prices.
 
 ---
 

@@ -240,4 +240,97 @@
       }
     }
   </section>
+
+  <!--
+    The whole basket at once. The panels above compare one commodity or one municipality; this is the
+    only view that shows whether a town is dear across the board or on a handful of items.
+  -->
+  @if (matrix.hasValue() && matrixRows().length > 0) {
+    @let grid = matrix.value();
+
+    <section class="ps-card mt-4" aria-label="Price position across every commodity">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Price position across every commodity</h2>
+          <p class="ps-card-subtitle">
+            Each figure is the municipality's distance from the CARCANMADCARLAN average for that
+            commodity in
+            <strong class="font-medium text-ink-700">{{ formatPeriodLong(grid.period) }}</strong
+            >, measured on price levels.
+          </p>
+        </div>
+        <button type="button" class="ps-btn ps-btn-secondary" (click)="exportMatrix()">
+          <ps-icon name="download" [size]="14" />
+          Export CSV
+        </button>
+      </div>
+
+      <!-- Standing summary, so the table below has a conclusion to check against. -->
+      <div class="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-ink-100 p-4 md:grid-cols-5">
+        @for (item of grid.municipalities; track item.municipalityId) {
+          <div class="flex flex-col gap-1">
+            <span class="ps-label">{{ item.name }}</span>
+            <span class="ps-metric" [class]="deviationClass(item.averageDeviationPercent)">
+              {{ formatDeviation(item.averageDeviationPercent) }}
+            </span>
+            <span class="tnum text-xs text-ink-500">
+              cheapest on {{ item.cheapestCount }}, dearest on {{ item.dearestCount }}
+            </span>
+          </div>
+        }
+      </div>
+
+      <div class="max-h-[32rem] overflow-auto">
+        <table class="ps-table">
+          <thead class="sticky top-0 z-10 bg-white">
+            <tr>
+              <th scope="col">Commodity</th>
+              @for (item of grid.municipalities; track item.municipalityId) {
+                <th scope="col" class="num">{{ item.name }}</th>
+              }
+              <th scope="col" class="num">Average</th>
+              <th scope="col" class="num">
+                <abbr
+                  title="Gap between the lowest and highest price reported for this commodity"
+                  class="cursor-help border-b border-dotted border-ink-400 no-underline"
+                  >Spread</abbr
+                >
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of matrixRows(); track row.commodityId) {
+              <tr>
+                <td class="font-medium text-ink-900">
+                  <a
+                    [routerLink]="['/intelligence']"
+                    [queryParams]="{ commodityId: row.commodityId }"
+                    class="text-primary hover:underline"
+                  >
+                    {{ row.commodityName }}
+                  </a>
+                  <span class="ml-1 text-2xs text-ink-500">{{ row.unit }}</span>
+                </td>
+                @for (cell of row.cells; track cell.municipalityId) {
+                  <td class="num tnum" [class]="deviationClass(cell.deviationPercent)">
+                    {{ formatDeviation(cell.deviationPercent) }}
+                  </td>
+                }
+                <td class="num tnum text-ink-700">{{ formatMoney(row.averagePrice) }}</td>
+                <td class="num tnum text-ink-700">{{ row.spreadPercent.toFixed(1) }}%</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <p class="border-t border-ink-100 px-4 py-2.5 text-xs leading-relaxed text-ink-500">
+        Only commodities reported by at least two municipalities appear, since one town alone is not a
+        comparison. A dash means that municipality recorded no price for the commodity and is excluded
+        from its average rather than counted as zero. Deviations are measured on price levels, not on
+        an index: indexing each commodity to its own base would cancel the very differences this table
+        exists to show.
+      </p>
+    </section>
+  }
 </div>

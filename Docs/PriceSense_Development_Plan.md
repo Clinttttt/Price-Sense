@@ -49,6 +49,9 @@ These are settled. Reopening one requires a stated reason and updating this sect
 | D15 | Municipal reference figures are read from **named PSA tables**, never from an aggregator, and pinned by test | An aggregator can silently carry a superseded vintage. This happened: land areas from PSA 2015 Census Report No. 3 were substantially restated by PSA (Carmen 160.01 → 291.44 km²) and were only caught because PSA publishes density beside area, giving an arithmetic cross-check |
 | D16 | Poverty incidence is stored and displayed **with PSA's 90% confidence interval**, and the five are never ranked on it | They are small-area estimates modelled from the FIES, not measurements. The intervals overlap, so a ranking would assert precision the data does not have |
 | D17 | Any extraction of municipal figures must be **scoped by province or PSGC** | Caraga has two municipalities named Carmen and PSA's national poverty file lists seven; a name match returns the wrong town |
+| D18 | The cross-municipality matrix measures deviation on **price levels**, never on an index | Indexing each commodity to its own base cancels the constant per-municipality multiplier, so an index matrix reads as near-identical for all five and answers nothing. Verified: Cantilan 97.78 against Lanuza 97.74 |
+| D19 | A **tie is not a win** and a sole reporter is never "cheapest" | Counting either would rank a town on the strength of missing data rather than low prices |
+| D20 | Reporting completeness is published as its own view | Every cross-municipality figure assumes the towns reported the same basket. That assumption is usually unstated and occasionally wrong, so it is made checkable |
 
 ### Out of scope (deferred, per concept §12.2)
 
@@ -325,7 +328,10 @@ corrected source data, per concept §9). Both record counts on the import row.
 | GET | `/api/analytics/geographic-comparison` | `Analytics/GetGeographicComparison` |
 | GET | `/api/analytics/commodity-comparison` | `Analytics/GetCommodityComparison` |
 | GET | `/api/analytics/anomalies` | `Analytics/GetAnomalies` — windowed, severity-filtered |
+| GET | `/api/analytics/price-matrix` | `Analytics/GetPriceMatrix` — every commodity against the five-town average |
 | GET | `/api/dashboard/overview` | `Dashboard/GetOverview` |
+| GET | `/api/dataset/status` | `Dataset/GetStatus` — collected or demonstration records, computed |
+| GET | `/api/dataset/coverage-matrix` | `Dataset/GetCoverageMatrix` — reporting completeness per municipality and group |
 | GET | `/api/benchmarks/series` | `Benchmarks/GetSeries` |
 | POST | `/api/benchmarks/psa/sync` | `Benchmarks/SyncPsa` — admin only |
 

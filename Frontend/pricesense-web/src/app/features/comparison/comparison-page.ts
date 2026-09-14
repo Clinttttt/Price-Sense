@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { httpResource } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { ReferenceStore } from '@core/reference/reference-store';
 import { Delta, Metric } from '@shared/figures';
 import { Icon } from '@shared/icon';
@@ -11,11 +12,12 @@ import { formatMoney, formatPeriodLong, humanizeEnum } from '@shared/format';
 import { downloadCsv, slugify, toCsv } from '@shared/csv-export';
 import type { EChartsOption } from 'echarts';
 import { BenchmarkSeries, CommodityComparison, GeographicComparison } from './comparison.model';
+import { PriceMatrix, PriceMatrixRow } from './price-matrix.model';
 
 @Component({
   selector: 'app-comparison-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeader, Metric, Delta, Icon, Loading, ErrorPanel, Empty, Chart],
+  imports: [PageHeader, Metric, Delta, Icon, Loading, ErrorPanel, Empty, Chart, RouterLink],
   templateUrl: './comparison-page.html',
 })
 export class ComparisonPage {
@@ -58,6 +60,91 @@ export class ComparisonPage {
   });
 
   /** The provincial figure for the month being compared, or null if none is published for it. */
+  /**
+   * Every commodity's standing across the five municipalities for the latest month.
+   *
+   * The single-commodity chart above answers "who is dearest for rice". This answers the question
+   * behind it: is a town consistently dearer, or was that one commodity?
+   */
+  protected readonly matrix = httpResource<PriceMatrix>(() => '/api/analytics/price-matrix');
+
+  /** Rows worth showing in the matrix: at least two towns reported, so there is a comparison. */
+  protected readonly matrixRows = computed(() =>
+    (this.matrix.value()?.rows ?? []).filter((row) => row.municipalitiesReporting > 1),
+  );
+
+  /**
+   * Emphasis for one deviation cell.
+   *
+   * Direction is carried by the sign and by the rise/fall token on the figure itself, never by a
+   * background, so the design rule that those two colours touch only numbers still holds. The neutral
+   * tint marks magnitude alone, which is what makes an outlier findable by eye.
+   */
+  protected deviationClass(deviation: number | null): string {
+    if (deviation === null) {
+      return 'text-ink-300';
+    }
+
+    const magnitude = Math.abs(deviation);
+    const direction =
+      deviation > 0 ? 'text-rise' : deviation < 0 ? 'text-fall' : 'text-ink-500';
+
+    return magnitude >= 10 ? `${direction} font-semibold` : direction;
+  }
+
+  /** A signed percentage, or an em dash where the municipality reported nothing. */
+  protected formatDeviation(deviation: number | null): string {
+    if (deviation === null) {
+      return '—';
+    }
+
+    const sign = deviation > 0 ? '+' : '';
+
+    return `${sign}${deviation.toFixed(1)}%`;
+  }
+
+  /**
+   * Exports the matrix exactly as displayed, one column per municipality.
+   *
+   * A blank cell rather than a zero where a municipality did not report, so the file cannot be read as
+   * a price of nothing by whatever opens it next.
+   */
+  protected exportMatrix(): void {
+    if (!this.matrix.hasValue()) {
+      return;
+    }
+
+    const grid = this.matrix.value();
+
+    downloadCsv(
+      `pricesense-price-position-${slugify(grid.period ?? 'latest')}.csv`,
+      toCsv(this.matrixRows(), [
+        { header: 'Commodity', value: (row) => row.commodityName },
+        { header: 'Category', value: (row) => humanizeEnum(row.category) },
+        { header: 'Unit', value: (row) => row.unit },
+        { header: 'CarcanmadcarlanAverage', value: (row) => row.averagePrice.toFixed(2) },
+        { header: 'MunicipalitiesReporting', value: (row) => String(row.municipalitiesReporting) },
+        { header: 'SpreadPercent', value: (row) => row.spreadPercent.toFixed(2) },
+        ...grid.municipalities.flatMap((item) => [
+          {
+            header: `${item.name}Price`,
+            value: (row: PriceMatrixRow) =>
+              row.cells.find((cell) => cell.municipalityId === item.municipalityId)?.price?.toFixed(
+                2,
+              ) ?? '',
+          },
+          {
+            header: `${item.name}DeviationPercent`,
+            value: (row: PriceMatrixRow) =>
+              row.cells
+                .find((cell) => cell.municipalityId === item.municipalityId)
+                ?.deviationPercent?.toFixed(2) ?? '',
+          },
+        ]),
+      ]),
+    );
+  }
+
   protected readonly benchmarkAtPeriod = computed<number | null>(() => {
     if (!this.benchmark.hasValue() || !this.geographic.hasValue()) {
       return null;
