@@ -52,6 +52,10 @@ These are settled. Reopening one requires a stated reason and updating this sect
 | D18 | The cross-municipality matrix measures deviation on **price levels**, never on an index | Indexing each commodity to its own base cancels the constant per-municipality multiplier, so an index matrix reads as near-identical for all five and answers nothing. Verified: Cantilan 97.78 against Lanuza 97.74 |
 | D19 | A **tie is not a win** and a sole reporter is never "cheapest" | Counting either would rank a town on the strength of missing data rather than low prices |
 | D20 | Reporting completeness is published as its own view | Every cross-municipality figure assumes the towns reported the same basket. That assumption is usually unstated and occasionally wrong, so it is made checkable |
+| D21 | PDF ingestion is split into a **mechanical reader** and a **pure parser** | The reader interprets nothing, so no code in it can alter a price; the parser is a pure function and carries the tests. A single class doing both would put the fragile part and the meaningful part beyond separate testing |
+| D22 | A bulletin's monitoring date is read from **inside the document**, never from its file name | DA's file names are inconsistent — one September bulletin is named `September-72026` — so a name-derived date would silently misfile a day's prices |
+| D23 | DA Tandag prices are a **second benchmark**, never municipal data | Tandag City is not one of the five municipalities. Its figures need their own table and attribution, exactly as the provincial series does, and must never fill a municipal gap |
+| D24 | DA label mapping is **curated, never fuzzy-matched** | DA's labels leak group names into commodity names (`LEGUMES Mungbean`, `FISH Tilapia Medium`) and repeat units (`Porkchop kg`). A careless match would price a Tandag tomato as rice with nothing downstream to catch it |
 
 ### Out of scope (deferred, per concept §12.2)
 

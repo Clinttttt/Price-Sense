@@ -12,6 +12,7 @@ import { formatDateTime, formatMoney, formatNumber, formatPeriod, humanizeEnum }
 import type { EChartsOption } from 'echarts';
 import { DashboardOverview } from '@core/analytics/overview.model';
 import { CoverageMatrix } from './coverage.model';
+import * as logic from './dashboard.logic';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -188,50 +189,35 @@ export class DashboardPage {
   });
 
   /**
-   * Shading for one coverage cell.
+   * Presentation rules live in `dashboard.logic.ts` and are unit-tested there.
    *
-   * Three steps only, and project tokens rather than a colour ramp: the question is "is anything
-   * missing", not "rank these towns". A gradient would invite reading precision into a completeness
-   * figure that is really just complete, partial, or absent.
+   * They are re-exposed here rather than inlined so the template stays declarative and the rules stay
+   * reachable by a test that needs no TestBed.
    */
-  protected coverageTone(percent: number): string {
-    if (percent >= 100) {
-      return 'bg-primary-soft text-primary';
-    }
-
-    if (percent === 0) {
-      return 'bg-ink-100 text-ink-400';
-    }
-
-    return 'bg-ink-50 text-ink-700';
-  }
+  protected readonly coverageTone = logic.coverageTone;
 
   protected severityBadge(severity: string): string {
-    return severity === 'Severe' || severity === 'High' ? 'ps-badge-rise' : 'ps-badge-neutral';
+    return logic.isProminentSeverity(severity) ? 'ps-badge-rise' : 'ps-badge-neutral';
   }
 
-  /**
-   * The single largest year-on-year rise, or null when nothing rose.
-   *
-   * Read from the movement list the API already ranked rather than re-sorted here, so the headline
-   * and the table below it can never disagree.
-   */
-  protected readonly largestIncrease = computed(() => {
-    const items = this.overview.value()?.mostIncreased ?? [];
-    const top = items[0];
-
-    return top !== undefined && top.changePercent > 0 ? top : null;
-  });
+  /** The single largest year-on-year rise, or null when nothing rose. */
+  protected readonly largestIncrease = computed(() =>
+    logic.largestIncrease(this.overview.value()?.mostIncreased ?? []),
+  );
 
   /** The most volatile commodity, by the same ranking the panel below uses. */
-  protected readonly mostVolatile = computed(() => this.overview.value()?.mostVolatile[0] ?? null);
+  protected readonly mostVolatile = computed(() =>
+    logic.mostVolatile(this.overview.value()?.mostVolatile ?? []),
+  );
 
   /** How many of the recent anomalies fall in the two highest severity bands. */
-  protected readonly severeAnomalyCount = computed(
-    () =>
-      (this.overview.value()?.recentAnomalies ?? []).filter(
-        (item) => item.severity === 'Severe' || item.severity === 'High',
-      ).length,
+  protected readonly severeAnomalyCount = computed(() =>
+    logic.severeAnomalyCount(this.overview.value()?.recentAnomalies ?? []),
+  );
+
+  /** Municipalities with an incomplete month, worst first, named rather than left to be scanned for. */
+  protected readonly incompleteMunicipalities = computed(() =>
+    logic.incompleteMunicipalities(this.coverageMatrix.value()?.municipalities ?? []),
   );
 
   protected volatilityBadge(className: string): string {

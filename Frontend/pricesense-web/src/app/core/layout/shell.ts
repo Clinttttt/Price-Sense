@@ -140,6 +140,17 @@ export class Shell {
     },
   ];
 
+  /**
+   * When this copy was taken, shown only on paper.
+   *
+   * Resolved once at construction rather than on every change detection: a report should be stamped
+   * with the moment it was produced, not with a time that quietly advances while it is open.
+   */
+  protected readonly printedOn = `Printed ${new Intl.DateTimeFormat('en-PH', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+  }).format(new Date())}`;
+
   protected signOut(): void {
     this.auth.signOut();
     void this.router.navigate(['/dashboard']);

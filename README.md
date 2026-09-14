@@ -178,11 +178,11 @@ code change. Set `Seed:Enabled` to `false` to start with an empty history.
 ```powershell
 cd Backend
 dotnet build
-dotnet test                     # 288 tests
+dotnet test                     # 315 tests
 
 cd ..\Frontend\pricesense-web
 npm run build
-npx ng test --watch=false       # 118 tests
+npx ng test --watch=false       # 150 tests
 ```
 
 The analytics tests carry hand-computed expected values rather than recorded output, so they check
@@ -250,6 +250,51 @@ deviations instead, which is tested.
 Two rules keep the standings honest, both of them tested: a **tie is not a win**, and a **sole
 reporter is never "the cheapest"**. Counting either would rank a town on the strength of missing data
 rather than low prices.
+
+---
+
+## A second real source: DA Bantay Presyo, Tandag
+
+The Department of Agriculture publishes daily **Bantay Presyo** retail price bulletins for Caraga, and
+one of the six markets it monitors is **Luha Public Market in Tandag City** — the only Surigao del Sur
+market in the programme. 116 Tandag bulletins are online.
+
+These are read, not scraped blind. The reader is split in two so the fragile part cannot affect the
+figures:
+
+- `BulletinPdfReader` turns a PDF into lines of text. It interprets nothing, so no code in it can
+  change a price. Words are grouped into lines by the vertical position of their bounding box, because
+  the PDF's own text order interleaves table columns and makes the rows unrecoverable.
+- `BantayPresyoParser` turns those lines into observations and is a pure function, tested the same way
+  the PSA CSV reader is. It anchors on the trailing numbers rather than on column positions, since a
+  long specification wraps and shifts everything along.
+
+A bulletin prints every commodity DA monitors and leaves the price columns blank where nothing was
+traded. **Blank rows are skipped, never recorded as zero.** The monitoring date is read from inside the
+document rather than from the file name, because DA's file names are inconsistent — one September file
+is named `September-72026`.
+
+22 parser tests cover the layout quirks; 5 more run the whole path against a **real published bulletin
+committed as a fixture**, checking that low never exceeds high, that the average sits inside the range,
+and that a known row reads back the price DA printed. A scraper without that last check rots silently.
+
+**Worth knowing:** the Tandag bulletins price **tilapia and corn grits**, which are exactly two of the
+four commodities PSA publishes no Surigao del Sur series for. A market 50 km from the cluster is also a
+closer comparator than a provincial average.
+
+### What is not done yet, and why
+
+The bulletins are **not yet ingested**. What remains is a curated mapping from DA's label vocabulary to
+this platform's catalogue, and that is deliberately not guessed. DA prints
+`Well Milled 1-19% bran streak`, `Pork Ham (kasim)`, `LEGUMES Mungbean` and `FISH Tilapia Medium
+(5-6 pcs/kg)` — commodity group labels leak into the commodity name, units are sometimes repeated
+(`Porkchop kg`), and a careless match would put a Tandag tomato price against rice with nothing
+downstream to catch it. The PSA integration is matched by exact published label for the same reason.
+
+Ingesting it also needs a decision this project should make explicitly rather than by default: Tandag
+is **not one of the five municipalities**, so its prices are a second benchmark and would need their
+own table and their own attribution, exactly as the provincial figures do. They must never be able to
+fill a municipal gap.
 
 ---
 

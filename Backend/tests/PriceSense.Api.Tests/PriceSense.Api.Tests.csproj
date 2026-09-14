@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -23,4 +23,8 @@
     <ProjectReference Include="..\..\src\PriceSense.Api\PriceSense.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A real published bulletin, so extraction is tested against the document DA actually serves. -->
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

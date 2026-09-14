@@ -83,6 +83,25 @@
 
   <!-- Content -->
   <main class="ml-60 flex-1 min-w-0">
+    <!--
+      Print only. A printed figure separated from this application is exactly the case where its
+      provenance is most likely to be forgotten, so the data status travels onto the page with it.
+    -->
+    <div class="ps-print-header hidden px-6 pt-6">
+      <div class="flex items-baseline justify-between gap-4">
+        <span class="text-base font-semibold tracking-tight text-ink-900">
+          PriceSense CARCANMADCARLAN
+        </span>
+        <span class="tnum text-xs text-ink-500">{{ printedOn }}</span>
+      </div>
+      @if (dataStatus(); as status) {
+        <p class="mt-1 text-xs text-ink-600">
+          <strong class="font-semibold text-ink-900">{{ status.label }}</strong> — {{ status.detail }}.
+          Monthly observations, not live market prices.
+        </p>
+      }
+    </div>
+
     <router-outlet />
   </main>
 </div>

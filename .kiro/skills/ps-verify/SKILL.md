@@ -41,7 +41,7 @@ dotnet test
 dotnet ef database update --project src\PriceSense.Api
 ```
 
-Expect **232 tests**: analytics engine, architecture invariants, CSV import parsing, PSA CSV parsing,
+Expect **315 tests**: analytics engine, architecture invariants, CSV import parsing, PSA CSV parsing,
 and reference-data integrity. `dotnet test` reporting zero tests is a failure, not a pass.
 
 ## 3. Frontend
@@ -52,7 +52,7 @@ npm run build
 npx ng test --watch=false
 ```
 
-Expect **96 tests**. Angular treats template type errors as build errors, so `npm run build` is a
+Expect **150 tests**. Angular treats template type errors as build errors, so `npm run build` is a
 real check on bindings. The dev server runs on **4300**, not 4200.
 
 ## 4. API smoke

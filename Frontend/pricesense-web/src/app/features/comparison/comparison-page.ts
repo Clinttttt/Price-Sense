@@ -13,6 +13,7 @@ import { downloadCsv, slugify, toCsv } from '@shared/csv-export';
 import type { EChartsOption } from 'echarts';
 import { BenchmarkSeries, CommodityComparison, GeographicComparison } from './comparison.model';
 import { PriceMatrix, PriceMatrixRow } from './price-matrix.model';
+import * as logic from './comparison.logic';
 
 @Component({
   selector: 'app-comparison-page',
@@ -69,39 +70,19 @@ export class ComparisonPage {
   protected readonly matrix = httpResource<PriceMatrix>(() => '/api/analytics/price-matrix');
 
   /** Rows worth showing in the matrix: at least two towns reported, so there is a comparison. */
-  protected readonly matrixRows = computed(() =>
-    (this.matrix.value()?.rows ?? []).filter((row) => row.municipalitiesReporting > 1),
-  );
+  protected readonly matrixRows = computed(() => logic.comparableRows(this.matrix.value()?.rows ?? []));
 
   /**
-   * Emphasis for one deviation cell.
+   * Presentation rules live in `comparison.logic.ts` and are unit-tested there.
    *
-   * Direction is carried by the sign and by the rise/fall token on the figure itself, never by a
-   * background, so the design rule that those two colours touch only numbers still holds. The neutral
-   * tint marks magnitude alone, which is what makes an outlier findable by eye.
+   * Direction is carried by the rise and fall tokens on the figure itself plus an explicit sign, never
+   * by a background, so the rule that those two colours touch only numbers still holds.
    */
-  protected deviationClass(deviation: number | null): string {
-    if (deviation === null) {
-      return 'text-ink-300';
-    }
+  protected readonly deviationClass = logic.deviationClass;
 
-    const magnitude = Math.abs(deviation);
-    const direction =
-      deviation > 0 ? 'text-rise' : deviation < 0 ? 'text-fall' : 'text-ink-500';
+  protected readonly formatDeviation = logic.formatDeviation;
 
-    return magnitude >= 10 ? `${direction} font-semibold` : direction;
-  }
-
-  /** A signed percentage, or an em dash where the municipality reported nothing. */
-  protected formatDeviation(deviation: number | null): string {
-    if (deviation === null) {
-      return '—';
-    }
-
-    const sign = deviation > 0 ? '+' : '';
-
-    return `${sign}${deviation.toFixed(1)}%`;
-  }
+  protected readonly describeStanding = logic.describeStanding;
 
   /**
    * Exports the matrix exactly as displayed, one column per municipality.

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 export type IconName =
+  | 'printer'
   | 'dashboard'
   | 'explore'
   | 'compare'
@@ -82,6 +83,7 @@ const PATHS: Record<IconName, string> = {
   close: 'M4 4l8 8M12 4l-8 8',
   signout: 'M6 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H6M10 11l3-3-3-3M13 8H6.5',
   download: 'M8 2.5V11M4.5 7.5 8 11l3.5-3.5M2.5 13.5h11',
+  printer: 'M4.5 6V2.5h7V6M4.5 11.5H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-1.5M4.5 9.5h7v4h-7z',
   list: 'M5.5 4h8M5.5 8h8M5.5 12h8M2.75 4h.01M2.75 8h.01M2.75 12h.01',
   map: 'M6 2.5 2.5 4v9.5L6 12l4 1.5 3.5-1.5V2.5L10 4zM6 2.5V12M10 4v9.5',
   external: 'M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3',

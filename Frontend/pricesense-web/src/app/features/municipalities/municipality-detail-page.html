@@ -1,6 +1,7 @@
 @let loaded = profile.hasValue() ? profile.value() : null;
 
 <ps-page-header
+  [printable]="true"
   [title]="loaded ? loaded.municipality.name : 'Municipality'"
   [subtitle]="
     loaded

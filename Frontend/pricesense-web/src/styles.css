@@ -378,3 +378,97 @@
 @utility ps-neutral-figure {
   color: var(--color-ink-500);
 }
+
+/* ============================================================================
+   Print
+   ----------------------------------------------------------------------------
+   A printed page has to survive leaving the screen. Two things matter more than
+   looking tidy: the provenance of the figures must travel with them, and a table
+   that scrolls on screen must show all of its rows on paper rather than being
+   clipped at the viewport height.
+   ========================================================================= */
+
+@media print {
+  @page {
+    margin: 14mm 12mm;
+  }
+
+  /* Keep the token colours. Browsers strip backgrounds by default, which would
+     erase the completeness shading and every badge. */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html,
+  body {
+    background: #fff;
+    font-size: 10pt;
+  }
+
+  /* Navigation, filters and actions are not part of a report. */
+  aside,
+  .ps-no-print,
+  button,
+  select,
+  input,
+  [slot='actions'],
+  [slot='filters'] {
+    display: none !important;
+  }
+
+  /* The sidebar is gone, so the content offset goes with it. */
+  main {
+    margin-left: 0 !important;
+  }
+
+  /* Only shown on paper: says what this is and when it was taken. */
+  .ps-print-header {
+    display: block !important;
+    margin-bottom: 8mm;
+    padding-bottom: 3mm;
+    border-bottom: 1px solid var(--color-ink-300);
+  }
+
+  /* Scrolling containers must release their height or rows are lost. */
+  .overflow-auto,
+  .overflow-x-auto,
+  .overflow-y-auto {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* A sticky header repeats over content it should sit above. */
+  .sticky {
+    position: static !important;
+  }
+
+  /* Charts are raster images at screen width; let them shrink to the page. */
+  canvas {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  /* Do not split a panel across a page boundary if it can be avoided. */
+  .ps-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  /* Repeat table headings on every page of a long table. */
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  /* Print the destination of a citation, since a reader on paper cannot click it. */
+  .ps-print-url a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 8pt;
+    color: var(--color-ink-500);
+    word-break: break-all;
+  }
+}
