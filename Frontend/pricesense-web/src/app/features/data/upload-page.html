@@ -1,0 +1,286 @@
+<ps-page-header
+  title="Import price records"
+  subtitle="Upload a CSV of monthly observations. Existing history is added to, never replaced."
+>
+  <div slot="actions">
+    <a routerLink="/data" class="ps-btn ps-btn-secondary">Back to imports</a>
+  </div>
+</ps-page-header>
+
+<div class="grid grid-cols-1 gap-4 px-6 py-5 xl:grid-cols-3">
+  <div class="flex flex-col gap-4 xl:col-span-2">
+    <!-- Step 1: get a sheet that cannot be the wrong shape -->
+    <section class="ps-card" aria-label="Download a collection sheet">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Start from a collection sheet</h2>
+          <p class="ps-card-subtitle">
+            A sheet with the commodity, municipality, month and unit already filled in — only the
+            price column is blank. The format cannot be wrong because this platform generated it, and
+            no commodity code can be mistyped.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-4 p-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <label class="ps-label" for="sheet-municipality">Municipality</label>
+            <select
+              id="sheet-municipality"
+              class="ps-select"
+              [value]="sheetMunicipalityId()"
+              (change)="onSheetMunicipalityChange($any($event.target).value)"
+            >
+              <option value="">All five municipalities</option>
+              @for (item of reference.municipalities(); track item.id) {
+                <option [value]="item.id">{{ item.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label class="ps-label" for="sheet-period">Month being collected</label>
+            <input
+              id="sheet-period"
+              class="ps-input"
+              type="month"
+              [value]="sheetPeriod()"
+              (change)="onSheetPeriodChange($any($event.target).value)"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <a class="ps-btn ps-btn-primary" [href]="collectionSheetUrl()" download>
+            <ps-icon name="download" [size]="14" />
+            Download collection sheet
+          </a>
+          <a class="ps-btn ps-btn-secondary" [href]="blankTemplateUrl" download>
+            <ps-icon name="download" [size]="14" />
+            Blank template
+          </a>
+        </div>
+
+        <p class="text-xs text-ink-500">
+          The sheet lists all
+          {{ formatNumber(reference.commodities().length) }} monitored commodities in market order.
+          Extra reference columns after the price — official description, local name and category —
+          are ignored on upload, so they can be left in place. Leave a price blank for any commodity
+          that was not traded or observed; a blank row is skipped rather than recorded as zero.
+        </p>
+      </div>
+    </section>
+
+    <!-- Step 2: upload -->
+    <section class="ps-card" aria-label="Upload form">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Upload the filled sheet</h2>
+          <p class="ps-card-subtitle">Maximum 5 MB. One row per commodity, municipality and month.</p>
+        </div>
+      </div>
+
+    <form class="flex flex-col gap-5 p-4" (ngSubmit)="submit()">
+      <div class="flex flex-col gap-1.5">
+        <label class="ps-label" for="file">File</label>
+        <input
+          id="file"
+          class="ps-input h-auto py-1.5 file:mr-3 file:rounded file:border-0 file:bg-ink-100 file:px-2.5 file:py-1 file:text-sm file:font-medium file:text-ink-700"
+          type="file"
+          accept=".csv,text/csv"
+          (change)="onFileSelected($event)"
+        />
+        @if (file(); as selected) {
+          <p class="text-xs text-ink-500">
+            {{ selected.name }} — {{ formatNumber(selected.size / 1024, 1) }} KB
+          </p>
+        }
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <label class="ps-label" for="provider">Source or provider</label>
+          <input
+            id="provider"
+            class="ps-input"
+            name="provider"
+            placeholder="e.g. Cantilan Municipal Agriculture Office"
+            [ngModel]="sourceProvider()"
+            (ngModelChange)="sourceProvider.set($event)"
+          />
+          <p class="text-xs text-ink-500">Recorded with the data so any figure can be traced back.</p>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label class="ps-label" for="version">Dataset version</label>
+          <input
+            id="version"
+            class="ps-input"
+            name="version"
+            placeholder="e.g. 2026-Q3 revision 1"
+            [ngModel]="datasetVersion()"
+            (ngModelChange)="datasetVersion.set($event)"
+          />
+          <p class="text-xs text-ink-500">Distinguishes a correction from the original release.</p>
+        </div>
+      </div>
+
+      <div class="rounded-md border border-ink-200 bg-ink-50 p-3">
+        <label class="flex cursor-pointer items-start gap-2.5">
+          <input
+            type="checkbox"
+            class="mt-0.5"
+            name="overwrite"
+            [ngModel]="overwrite()"
+            (ngModelChange)="overwrite.set($event)"
+          />
+          <span class="flex flex-col gap-0.5">
+            <span class="text-sm font-medium text-ink-900">
+              Overwrite existing observations (reprocessing)
+            </span>
+            <span class="text-xs text-ink-500">
+              Off by default: a month that already exists is counted as a duplicate and left alone,
+              so re-uploading an overlapping file is harmless. Turn this on only when the source
+              data has been corrected and should replace what is stored.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      @if (errorMessage(); as message) {
+        <p
+          class="flex items-start gap-1.5 rounded-md border border-ink-200 bg-rise-soft px-2.5 py-2 text-sm text-rise"
+          role="alert"
+        >
+          <span class="mt-px"><ps-icon name="alert" [size]="14" /></span>
+          {{ message }}
+        </p>
+      }
+
+      <div class="flex items-center gap-2">
+        <button type="submit" class="ps-btn ps-btn-primary" [disabled]="!file() || isSubmitting()">
+          <ps-icon name="upload" [size]="14" />
+          {{ isSubmitting() ? 'Importing…' : 'Import file' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Result -->
+    @if (result(); as outcome) {
+      <div class="border-t border-ink-200 p-4">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h3 class="text-md font-semibold text-ink-900">Import complete</h3>
+          <span class="ps-badge" [class]="statusBadge(outcome.status)">
+            {{ humanizeEnum(outcome.status) }}
+          </span>
+        </div>
+
+        <div class="mb-4 grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
+          <ps-metric label="Accepted" [value]="formatNumber(outcome.acceptedRows)" [compact]="true" />
+          <ps-metric label="Revised" [value]="formatNumber(outcome.revisedRows)" [compact]="true" />
+          <ps-metric label="Duplicates" [value]="formatNumber(outcome.duplicateRows)" [compact]="true" />
+          <ps-metric label="Rejected" [value]="formatNumber(outcome.rejectedRows)" [compact]="true" />
+        </div>
+
+        @if (outcome.coverageStart) {
+          <p class="mb-3 text-sm text-ink-600">
+            Coverage added: {{ formatPeriod(outcome.coverageStart) }} –
+            {{ formatPeriod(outcome.coverageEnd) }}
+          </p>
+        }
+
+        @if (outcome.errors.length > 0) {
+          <div class="overflow-x-auto rounded-md border border-ink-200">
+            <table class="ps-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">Row</th>
+                  <th scope="col">Column</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (error of outcome.errors; track $index) {
+                  <tr>
+                    <td class="num text-ink-500">{{ error.rowNumber }}</td>
+                    <td class="font-medium text-ink-900">{{ error.column }}</td>
+                    <td class="font-mono text-xs text-ink-700">{{ error.rawValue || '(empty)' }}</td>
+                    <td class="text-ink-600">{{ error.message }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <a [routerLink]="['/data', outcome.importId]" class="ps-btn ps-btn-secondary mt-4">
+          View full provenance record
+          <ps-icon name="arrow-right" [size]="13" />
+        </a>
+      </div>
+    }
+  </section>
+  </div>
+
+  <!-- Format reference -->
+  <aside class="ps-card self-start" aria-label="Expected file format">
+    <div class="ps-card-header">
+      <div>
+        <h2 class="ps-card-title">Expected format</h2>
+        <p class="ps-card-subtitle">Column names are matched loosely; the fields are required.</p>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-4 p-4 text-sm">
+      <div>
+        <p class="ps-label mb-1.5">Required columns</p>
+        <ul class="flex flex-col gap-1 text-ink-600">
+          <li><code class="font-mono text-xs text-ink-900">period</code> — also date, month</li>
+          <li><code class="font-mono text-xs text-ink-900">commodity</code> — code or name</li>
+          <li><code class="font-mono text-xs text-ink-900">municipality</code> — name or code</li>
+          <li><code class="font-mono text-xs text-ink-900">price</code> — positive number</li>
+          <li>
+            <code class="font-mono text-xs text-ink-900">unit</code> — optional, must match the
+            commodity
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <p class="ps-label mb-1.5">Accepted month formats</p>
+        <p class="text-ink-600">
+          <code class="font-mono text-xs">2024-01</code>,
+          <code class="font-mono text-xs">Jan 2024</code>,
+          <code class="font-mono text-xs">January 2024</code>,
+          <code class="font-mono text-xs">01/2024</code>. Any day is normalised to the first of
+          its month.
+        </p>
+      </div>
+
+      <div>
+        <p class="ps-label mb-1.5">Municipalities accepted</p>
+        <div class="flex flex-wrap gap-1">
+          @for (item of reference.municipalities(); track item.id) {
+            <span class="ps-badge ps-badge-neutral">{{ item.name }} / {{ item.code }}</span>
+          }
+        </div>
+      </div>
+
+      <div>
+        <p class="ps-label mb-1.5">Example</p>
+        <pre class="overflow-x-auto rounded-md border border-ink-200 bg-ink-50 p-2.5 font-mono text-2xs leading-relaxed text-ink-700">Date,Commodity,Municipality,Price,Unit
+Jan 2024,RICE_REGULAR,Cantilan,52.00,kg
+Jan 2024,Chicken (Whole Dressed),Madrid,180.00,kg
+Feb 2024,RICE_REGULAR,Cantilan,54.00,kg</pre>
+      </div>
+
+      <p class="border-t border-ink-100 pt-3 text-xs text-ink-500">
+        A row is rejected, never silently coerced, when its month or price cannot be read, its
+        commodity is unknown, its municipality is outside CARCANMADCARLAN, or its unit disagrees
+        with the commodity. Every rejection is listed with its reason.
+      </p>
+    </div>
+  </aside>
+</div>

@@ -1,0 +1,232 @@
+<ps-page-header title="Import detail" subtitle="Full provenance record for one ingestion run.">
+  <div slot="actions">
+    <a routerLink="/data" class="ps-btn ps-btn-secondary">Back to imports</a>
+  </div>
+</ps-page-header>
+
+<div class="px-6 py-5">
+  @if (detail.isLoading()) {
+    <div class="ps-card"><ps-loading [lines]="5" /></div>
+  } @else if (detail.error()) {
+    <div class="ps-card">
+      <ps-error message="This import could not be found." />
+    </div>
+  } @else if (detail.hasValue()) {
+    @let item = detail.value();
+
+    <section class="ps-card mb-4" aria-label="Provenance">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">{{ item.fileName }}</h2>
+          <p class="ps-card-subtitle">{{ item.sourceProvider }}</p>
+        </div>
+        <span class="ps-badge" [class]="statusBadge(item.status)">
+          {{ humanizeEnum(item.status) }}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-5">
+        <ps-metric
+          label="Accepted"
+          [value]="formatNumber(item.acceptedRows)"
+          caption="new observations"
+          [compact]="true"
+        />
+        <ps-metric
+          label="Revised"
+          [value]="formatNumber(item.revisedRows)"
+          caption="existing corrected"
+          [compact]="true"
+        />
+        <ps-metric
+          label="Duplicates"
+          [value]="formatNumber(item.duplicateRows)"
+          caption="counted, not inserted"
+          [compact]="true"
+        />
+        <ps-metric
+          label="Rejected"
+          [value]="formatNumber(item.rejectedRows)"
+          caption="failed validation"
+          [compact]="true"
+        />
+        <ps-metric
+          label="Live rows"
+          [value]="formatNumber(item.observationsFromThisImport)"
+          caption="still attributed here"
+          [compact]="true"
+        />
+      </div>
+
+      <dl class="grid grid-cols-1 gap-x-8 gap-y-2 border-t border-ink-100 p-4 text-sm md:grid-cols-2">
+        <div class="flex justify-between gap-3 border-b border-ink-100 py-1">
+          <dt class="text-ink-500">Dataset version</dt>
+          <dd class="font-medium text-ink-900">{{ item.datasetVersion }}</dd>
+        </div>
+        <div class="flex justify-between gap-3 border-b border-ink-100 py-1">
+          <dt class="text-ink-500">Import mode</dt>
+          <dd class="font-medium text-ink-900">{{ humanizeEnum(item.mode) }}</dd>
+        </div>
+        <div class="flex justify-between gap-3 border-b border-ink-100 py-1">
+          <dt class="text-ink-500">Coverage period</dt>
+          <dd class="font-medium text-ink-900">
+            {{ formatPeriod(item.coverageStart) }} – {{ formatPeriod(item.coverageEnd) }}
+          </dd>
+        </div>
+        <div class="flex justify-between gap-3 border-b border-ink-100 py-1">
+          <dt class="text-ink-500">Rows in file</dt>
+          <dd class="tnum font-medium text-ink-900">{{ formatNumber(item.totalRows) }}</dd>
+        </div>
+        <div class="flex justify-between gap-3 border-b border-ink-100 py-1">
+          <dt class="text-ink-500">Imported by</dt>
+          <dd class="font-medium text-ink-900">{{ item.importedBy }}</dd>
+        </div>
+        <div class="flex justify-between gap-3 border-b border-ink-100 py-1">
+          <dt class="text-ink-500">Imported at</dt>
+          <dd class="font-medium text-ink-900">{{ formatDateTime(item.importedAt) }}</dd>
+        </div>
+        <div class="flex flex-col gap-1 py-1 md:col-span-2">
+          <dt class="text-ink-500">File checksum (SHA-256)</dt>
+          <dd class="break-all font-mono text-xs text-ink-700">{{ item.checksumSha256 }}</dd>
+        </div>
+      </dl>
+
+      @if (item.failureReason) {
+        <p
+          class="flex items-start gap-2 border-t border-ink-100 bg-rise-soft px-4 py-3 text-sm text-rise"
+          role="alert"
+        >
+          <span class="mt-0.5"><ps-icon name="alert" [size]="14" /></span>
+          {{ item.failureReason }}
+        </p>
+      }
+    </section>
+
+    <section class="ps-card mb-4" aria-label="Records from this import">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Records attributed to this import</h2>
+          <p class="ps-card-subtitle">
+            The observations this file is currently responsible for. A later import in overwrite mode
+            reassigns a row, so this is the live attribution rather than a record of what the file once
+            contained — which is why this count can differ from the accepted-rows figure above.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="ps-btn ps-btn-secondary"
+          [disabled]="rows().length === 0"
+          (click)="exportRows()"
+        >
+          <ps-icon name="download" [size]="14" />
+          Export page
+        </button>
+      </div>
+
+      @if (observations.isLoading()) {
+        <ps-loading [lines]="4" />
+      } @else if (observations.error()) {
+        <ps-error
+          message="The records for this import could not be loaded."
+          [showRetry]="true"
+          (retry)="observations.reload()"
+        />
+      } @else if (rows().length === 0) {
+        <ps-empty
+          title="No records attributed"
+          detail="Either this import stored nothing, or every row it stored has since been revised by a later import."
+        />
+      } @else {
+        <div class="max-h-96 overflow-y-auto">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th scope="col">Period</th>
+                <th scope="col">Commodity</th>
+                <th scope="col">Municipality</th>
+                <th scope="col" class="num">Price</th>
+                <th scope="col">Unit</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.id) {
+                <tr>
+                  <td>{{ formatPeriod(row.period) }}</td>
+                  <td class="font-medium text-ink-900">{{ row.commodityName }}</td>
+                  <td>{{ row.municipalityName }}</td>
+                  <td class="num">{{ formatMoney(row.price) }}</td>
+                  <td class="text-ink-600">{{ row.unit }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (pageInfo(); as info) {
+          <div class="flex items-center justify-between gap-3 border-t border-ink-100 px-4 py-2.5">
+            <p class="text-xs text-ink-500">
+              Page {{ info.page }} of {{ info.totalPages }} ·
+              {{ formatNumber(info.totalCount) }} records
+            </p>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="ps-btn ps-btn-secondary"
+                [disabled]="!info.hasPrevious"
+                (click)="previousPage()"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                class="ps-btn ps-btn-secondary"
+                [disabled]="!info.hasNext"
+                (click)="nextPage()"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </section>
+
+    <section class="ps-card" aria-label="Rejected rows">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Rejected rows</h2>
+          <p class="ps-card-subtitle">
+            Kept so the source file can be corrected rather than guessed at.
+          </p>
+        </div>
+      </div>
+
+      @if (item.errors.length === 0) {
+        <ps-empty title="No rejected rows" detail="Every row in this file was processed." />
+      } @else {
+        <div class="max-h-96 overflow-y-auto">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th scope="col" class="num">Row</th>
+                <th scope="col">Column</th>
+                <th scope="col">Value</th>
+                <th scope="col">Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (error of item.errors; track $index) {
+                <tr>
+                  <td class="num text-ink-500">{{ error.rowNumber }}</td>
+                  <td class="font-medium text-ink-900">{{ error.column }}</td>
+                  <td class="font-mono text-xs text-ink-700">{{ error.rawValue || '(empty)' }}</td>
+                  <td class="text-ink-600">{{ error.message }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>

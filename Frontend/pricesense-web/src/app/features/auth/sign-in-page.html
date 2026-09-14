@@ -1,0 +1,70 @@
+<div class="flex min-h-screen items-center justify-center px-4 py-10">
+  <div class="w-full max-w-sm">
+    <div class="mb-6 flex flex-col gap-1">
+      <span class="text-xl font-semibold tracking-tight text-ink-900">
+        Price<span class="text-primary">Sense</span>
+      </span>
+      <span class="text-2xs font-medium tracking-wide text-ink-500">CARCANMADCARLAN</span>
+    </div>
+
+    <div class="ps-card">
+      <div class="ps-card-header">
+        <div>
+          <h1 class="ps-card-title">Sign in</h1>
+          <p class="ps-card-subtitle">
+            Reading price analytics needs no account. Sign in only to import data
+            or edit the commodity list.
+          </p>
+        </div>
+      </div>
+
+      <form class="flex flex-col gap-4 p-4" (ngSubmit)="submit()">
+        <div class="flex flex-col gap-1.5">
+          <label class="ps-label" for="email">Email</label>
+          <input
+            id="email"
+            class="ps-input"
+            type="email"
+            name="email"
+            autocomplete="username"
+            required
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label class="ps-label" for="password">Password</label>
+          <input
+            id="password"
+            class="ps-input"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+            [ngModel]="password()"
+            (ngModelChange)="password.set($event)"
+          />
+        </div>
+
+        @if (errorMessage(); as message) {
+          <p
+            class="flex items-start gap-1.5 rounded-md border border-ink-200 bg-rise-soft px-2.5 py-2 text-sm text-rise"
+            role="alert"
+          >
+            <span class="mt-px"><ps-icon name="alert" [size]="14" /></span>
+            {{ message }}
+          </p>
+        }
+
+        <button type="submit" class="ps-btn ps-btn-primary w-full" [disabled]="isSubmitting()">
+          {{ isSubmitting() ? 'Signing in…' : 'Sign in' }}
+        </button>
+
+        <a routerLink="/dashboard" class="text-center text-sm text-primary hover:underline">
+          Continue without signing in
+        </a>
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,26 @@
+# Local development database only. Credentials here are deliberately non-secret and
+# must not be reused for any deployed environment.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: pricesense-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pricesense
+      POSTGRES_USER: pricesense
+      POSTGRES_PASSWORD: pricesense_dev
+      # Deterministic collation so ORDER BY is stable across machines.
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+    ports:
+      # 5433 is taken by another project's database on this machine.
+      - "5434:5432"
+    volumes:
+      - pricesense-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pricesense -d pricesense"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pricesense-data:

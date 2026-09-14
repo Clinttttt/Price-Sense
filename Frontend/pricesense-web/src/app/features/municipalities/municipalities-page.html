@@ -1,0 +1,168 @@
+<ps-page-header
+  title="CARCANMADCARLAN"
+  subtitle="Carrascal, Cantilan, Madrid, Carmen and Lanuza — the five coastal municipalities of northern Surigao del Sur whose prices this platform tracks."
+/>
+
+<div class="px-6 py-5">
+  @if (reference.isLoading()) {
+    <div class="ps-card"><ps-loading [lines]="6" /></div>
+  } @else {
+    <!-- Cluster totals -->
+    <section class="ps-card mb-4" aria-label="Cluster totals">
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-5">
+        <ps-metric label="Municipalities" [value]="formatNumber(reference.municipalities().length)" caption="all coastal" />
+        <ps-metric label="Population" [value]="formatNumber(totals().population)" caption="2024 census" />
+        <ps-metric label="Households" [value]="formatNumber(totals().households)" caption="2024 census" [compact]="true" />
+        <ps-metric
+          label="Land area"
+          [value]="formatNumber(totals().landArea, 1) + ' km²'"
+          caption="2015 census"
+          [compact]="true"
+        />
+        <ps-metric label="Barangays" [value]="formatNumber(totals().barangays)" [compact]="true" />
+      </div>
+
+      <div class="flex items-start gap-2.5 border-t border-ink-100 px-4 py-3 text-xs text-ink-500">
+        <span class="mt-px text-ink-400"><ps-icon name="info" [size]="13" /></span>
+        <p>
+          Population and households are the 2024 Census of Population, declared official in July 2025.
+          Land area is the 2015 census. Income class follows the Republic Act 11964 reclassification
+          effective 1 January 2025. Poverty incidence is the 2023 municipal estimate. All figures are
+          from the Philippine Statistics Authority; the cluster totals above are summed from the five
+          municipal figures rather than taken from a published aggregate.
+        </p>
+      </div>
+    </section>
+
+    <!-- Population comparison -->
+    <section class="ps-card mb-4" aria-label="Population by municipality">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Relative size</h2>
+          <p class="ps-card-subtitle">
+            2024 population. Market size shapes how much a price movement in one municipality matters
+            to the cluster as a whole.
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-col gap-3 p-4">
+        @for (item of ranked(); track item.id) {
+          <div class="flex items-center gap-3">
+            <span class="w-24 shrink-0 text-sm font-medium text-ink-800">{{ item.name }}</span>
+            <div class="h-2 flex-1 rounded-full bg-ink-100">
+              <span
+                class="block h-2 rounded-full bg-primary"
+                [style.width.%]="barWidth(item.population)"
+              ></span>
+            </div>
+            <span class="w-20 shrink-0 text-right tnum text-sm text-ink-700">
+              {{ formatNumber(item.population) }}
+            </span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Profiles -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      @for (item of reference.municipalities(); track item.id) {
+        <section class="ps-card" [attr.aria-label]="item.name">
+          <div class="ps-card-header">
+            <div>
+              <h2 class="ps-card-title">{{ item.name }}</h2>
+              <p class="ps-card-subtitle">{{ item.coastalWaters }} · PSGC {{ item.psgcCode }}</p>
+            </div>
+            <span class="ps-badge ps-badge-neutral">{{ item.code }}</span>
+          </div>
+
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-2 p-4 text-sm">
+            <div class="flex flex-col gap-0.5">
+              <dt class="ps-label">Population</dt>
+              <dd class="tnum font-semibold text-ink-900">{{ formatNumber(item.population) }}</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="ps-label">Households</dt>
+              <dd class="tnum font-semibold text-ink-900">{{ formatNumber(item.households) }}</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="ps-label">Land area</dt>
+              <dd class="tnum text-ink-800">{{ formatNumber(item.landAreaSqKm, 2) }} km²</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="ps-label">Density</dt>
+              <dd class="tnum text-ink-800">{{ formatNumber(item.populationDensity, 1) }} / km²</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="ps-label">Barangays</dt>
+              <dd class="tnum text-ink-800">{{ item.barangays }}</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="ps-label">Income class</dt>
+              <dd class="text-ink-800">{{ item.incomeClass }}</dd>
+            </div>
+            <div class="col-span-2 flex flex-col gap-1">
+              <dt class="ps-label">Poverty incidence (2023)</dt>
+              <dd class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span class="ps-badge" [class]="povertyBadge(item.povertyIncidencePercent)">
+                  {{ formatNumber(item.povertyIncidencePercent, 2) }}%
+                </span>
+                <span class="tnum text-[11px] text-ink-500">
+                  90% interval {{ formatNumber(item.povertyIncidenceLower90, 2) }}–{{
+                    formatNumber(item.povertyIncidenceUpper90, 2)
+                  }}%
+                </span>
+              </dd>
+            </div>
+          </dl>
+
+          <div class="border-t border-ink-100 px-4 py-3">
+            @if (item.economicProfile) {
+              <p class="text-sm text-ink-600">{{ item.economicProfile }}</p>
+            } @else {
+              <p class="text-sm text-ink-500">
+                No sourced description of principal industries was found for this municipality. It is
+                left blank rather than filled in.
+              </p>
+            }
+          </div>
+
+          <div class="border-t border-ink-100 px-4 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs text-ink-500">
+                @if (item.earliestPeriod) {
+                  {{ formatNumber(item.observationCount) }} price records,
+                  {{ formatPeriod(item.earliestPeriod) }} – {{ formatPeriod(item.latestPeriod) }}
+                } @else {
+                  No price records yet
+                }
+              </p>
+              <a
+                [routerLink]="['/municipalities', item.slug]"
+                class="ps-btn ps-btn-secondary shrink-0"
+              >
+                Price profile
+                <ps-icon name="arrow-right" [size]="13" />
+              </a>
+            </div>
+          </div>
+        </section>
+      }
+    </div>
+
+    <!-- Cluster note -->
+    <div class="mt-4 flex items-start gap-2.5 rounded-lg border border-ink-200 bg-white p-4">
+      <span class="mt-0.5 text-ink-400"><ps-icon name="info" [size]="15" /></span>
+      <div class="text-sm text-ink-600">
+        <p class="font-medium text-ink-900">About the cluster name</p>
+        <p class="mt-1">
+          CARCANMADCARLAN is a real and currently used name for these exact five municipalities,
+          formed as the towns were created: CARCANLAN, then CARCANMADLAN when Madrid was established
+          in 1953, then CARCANMADCARLAN when Carmen was created out of Lanuza in 1971. It describes a
+          service and settlement cluster. It is <strong class="font-medium">not</strong> an inter-local
+          government alliance — the formal coastal-resource body for this coast is the Lanuza Bay
+          Development Alliance, whose membership is different.
+        </p>
+      </div>
+    </div>
+  }
+</div>

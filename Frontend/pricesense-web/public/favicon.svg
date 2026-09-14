@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A rising step series: the product mark is the data, not a decorative glyph. -->
+  <rect width="32" height="32" rx="7" fill="#155E75" />
+  <path
+    d="M7 22.5 L12.5 17 L17.5 20 L25 10"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="2.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="25" cy="10" r="2.6" fill="#B45309" />
+</svg>

@@ -1,0 +1,190 @@
+<ps-page-header
+  title="Dashboard"
+  subtitle="Current state of monitored commodity prices across the five CARCANMADCARLAN municipalities."
+/>
+
+<div class="px-6 py-5">
+  @if (overview.isLoading()) {
+    <div class="ps-card"><ps-loading [lines]="5" /></div>
+  } @else if (overview.error()) {
+    <div class="ps-card">
+      <ps-error
+        message="The dashboard could not be loaded. Check that the PriceSense API is running."
+        [showRetry]="true"
+        (retry)="overview.reload()"
+      />
+    </div>
+  } @else if (overview.hasValue()) {
+    @let data = overview.value();
+    @let cover = data.coverage;
+
+    <!-- Coverage strip. Stated first because every figure below is only as good
+         as the history behind it. -->
+    <section class="ps-card mb-4" aria-label="Dataset coverage">
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-6">
+        <ps-metric
+          label="Historical records"
+          [value]="formatNumber(cover.totalObservations)"
+          [caption]="cover.importCount + ' import' + (cover.importCount === 1 ? '' : 's')"
+        />
+        <ps-metric label="Commodities" [value]="formatNumber(cover.commoditiesTracked)" caption="tracked" />
+        <ps-metric
+          label="Municipalities"
+          [value]="formatNumber(cover.municipalitiesCovered)"
+          caption="CARCANMADCARLAN"
+        />
+        <ps-metric
+          label="Years of history"
+          [value]="cover.yearsOfHistory.toFixed(1)"
+          [caption]="formatPeriod(cover.earliestPeriod) + ' – ' + formatPeriod(cover.latestPeriod)"
+        />
+        <ps-metric
+          label="Series measured"
+          [value]="formatNumber(data.seriesMeasured)"
+          caption="commodity × municipality"
+        />
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Average change</span>
+          <span class="ps-metric">
+            <ps-delta [value]="data.averageYearOverYearPercent" [large]="true" />
+          </span>
+          <span class="text-xs text-ink-500">year on year</span>
+        </div>
+      </div>
+
+      <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+        Prices are monthly observations. The most recent period on record is
+        <strong class="font-medium text-ink-700">{{ formatPeriod(data.latestPeriod) }}</strong
+        >; figures are not live market prices.
+      </p>
+    </section>
+
+    <!-- Movement and volatility -->
+    <div class="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <section class="ps-card" aria-label="Largest year-on-year movements">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Largest year-on-year movements</h2>
+            <p class="ps-card-subtitle">Averaged across municipalities that reported.</p>
+          </div>
+        </div>
+        @if (hasMovement()) {
+          <div class="p-2">
+            <ps-chart [option]="movementChart()" [height]="chartHeight()" />
+          </div>
+        } @else {
+          <ps-empty title="No year-on-year comparison yet" detail="At least 13 months of history is needed." />
+        }
+      </section>
+
+      <section class="ps-card" aria-label="Most volatile commodities">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Most volatile commodities</h2>
+            <p class="ps-card-subtitle">
+              Standard deviation of month-to-month change, averaged across municipalities.
+            </p>
+          </div>
+        </div>
+        @if (data.mostVolatile.length > 0) {
+          <div class="p-2">
+            <ps-chart [option]="volatilityChart()" [height]="chartHeight()" />
+          </div>
+        } @else {
+          <ps-empty title="Volatility not available" detail="Six months of history per series is needed." />
+        }
+      </section>
+    </div>
+
+    <!-- Pressure and anomalies -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <section class="ps-card" aria-label="Commodities under strong upward pressure">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Under strong upward pressure</h2>
+            <p class="ps-card-subtitle">
+              Combined trend, year-on-year change, momentum, seasonality and volatility.
+            </p>
+          </div>
+        </div>
+        @if (data.underStrongPressure.length > 0) {
+          <div class="overflow-x-auto">
+            <table class="ps-table">
+              <thead>
+                <tr>
+                  <th scope="col">Commodity</th>
+                  <th scope="col">Municipality</th>
+                  <th scope="col" class="num">Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.underStrongPressure; track item.commodityId + '-' + item.municipalityId) {
+                  <tr>
+                    <td class="font-medium text-ink-900">{{ item.commodityName }}</td>
+                    <td>{{ item.municipalityName }}</td>
+                    <td class="num">
+                      <span class="ps-badge ps-badge-rise">{{ item.score.toFixed(0) }} / 100</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <ps-empty
+            title="No commodity is under strong upward pressure"
+            detail="Nothing currently scores above 35 on the combined pressure rubric."
+          />
+        }
+      </section>
+
+      <section class="ps-card" aria-label="Recently detected abnormal price changes">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Recent abnormal changes</h2>
+            <p class="ps-card-subtitle">Last three months on record.</p>
+          </div>
+          <a routerLink="/anomalies" class="ps-btn ps-btn-ghost">
+            All anomalies
+            <ps-icon name="arrow-right" [size]="13" />
+          </a>
+        </div>
+        @if (data.recentAnomalies.length > 0) {
+          <div class="max-h-80 overflow-y-auto">
+            <table class="ps-table">
+              <thead>
+                <tr>
+                  <th scope="col">Commodity</th>
+                  <th scope="col">Municipality</th>
+                  <th scope="col">Period</th>
+                  <th scope="col" class="num">Change</th>
+                  <th scope="col">Severity</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.recentAnomalies; track $index) {
+                  <tr>
+                    <td class="font-medium text-ink-900">{{ item.commodityName }}</td>
+                    <td>{{ item.municipalityName }}</td>
+                    <td>{{ formatPeriod(item.period) }}</td>
+                    <td class="num"><ps-delta [value]="item.changePercent" /></td>
+                    <td>
+                      <span class="ps-badge" [class]="severityBadge(item.severity)">
+                        {{ humanizeEnum(item.severity) }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <ps-empty
+            title="No abnormal movements detected"
+            detail="No month-to-month change in the recent window exceeded its commodity's normal behaviour."
+          />
+        }
+      </section>
+    </div>
+  }
+</div>

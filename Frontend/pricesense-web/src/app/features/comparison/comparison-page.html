@@ -1,0 +1,243 @@
+<ps-page-header
+  title="Comparison"
+  subtitle="The same commodity across the five municipalities, and every commodity within one municipality."
+/>
+
+<div class="px-6 py-5">
+  <!-- Geographic comparison -->
+  <section class="ps-card mb-4" aria-label="Cross-municipality comparison">
+    <div class="ps-card-header">
+      <div>
+        <h2 class="ps-card-title">Across municipalities</h2>
+        <p class="ps-card-subtitle">
+          Latest recorded month for one commodity, with the comparison average marked.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex w-64 flex-col gap-1.5">
+          <label class="ps-label" for="geo-commodity">Commodity</label>
+          <select
+            id="geo-commodity"
+            class="ps-select"
+            [value]="commodityId() ?? ''"
+            (change)="onCommodityChange($any($event.target).value)"
+          >
+            @for (group of reference.byCategory(); track group.category) {
+              <optgroup [label]="group.label">
+                @for (item of group.commodities; track item.id) {
+                  @if (item.observationCount > 0) {
+                    <option [value]="item.id">{{ item.name }}</option>
+                  }
+                }
+              </optgroup>
+            }
+          </select>
+        </div>
+        <button
+          type="button"
+          class="ps-btn ps-btn-secondary"
+          [disabled]="!geographic.hasValue()"
+          (click)="exportGeographic()"
+        >
+          <ps-icon name="download" [size]="14" />
+          Export
+        </button>
+      </div>
+    </div>
+
+    @if (geographic.isLoading()) {
+      <ps-loading [lines]="4" />
+    } @else if (geographic.error()) {
+      <ps-error
+        message="No observations exist for this commodity, or the API could not be reached."
+        [showRetry]="true"
+        (retry)="geographic.reload()"
+      />
+    } @else if (geographic.hasValue()) {
+      @let geo = geographic.value();
+
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-5">
+        <ps-metric
+          label="Cluster average"
+          [value]="formatMoney(geo.averagePrice) + ' / ' + geo.unit"
+          [caption]="formatPeriodLong(geo.comparisonPeriod)"
+        />
+        <ps-metric
+          label="Surigao del Sur (PSA)"
+          [value]="benchmarkAtPeriod() !== null ? formatMoney(benchmarkAtPeriod()) : '—'"
+          [caption]="benchmarkAtPeriod() !== null ? 'published, same month' : 'no published figure'"
+          [compact]="true"
+        />
+        <ps-metric
+          label="Lowest"
+          [value]="formatMoney(geo.lowestPrice)"
+          [caption]="geo.cheapestMunicipality"
+          [compact]="true"
+        />
+        <ps-metric
+          label="Highest"
+          [value]="formatMoney(geo.highestPrice)"
+          [caption]="geo.mostExpensiveMunicipality"
+          [compact]="true"
+        />
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Spread</span>
+          <span class="ps-metric" style="font-size: 1.125rem">
+            {{ geo.spreadPercent !== null ? geo.spreadPercent.toFixed(1) + '%' : '—' }}
+          </span>
+          <span class="text-xs text-ink-500">lowest to highest</span>
+        </div>
+      </div>
+
+      <div class="border-t border-ink-100 p-2">
+        <ps-chart [option]="geographicChart()" [height]="260" />
+      </div>
+
+      <div class="overflow-x-auto border-t border-ink-100">
+        <table class="ps-table">
+          <thead>
+            <tr>
+              <th scope="col">Municipality</th>
+              <th scope="col" class="num">Price</th>
+              <th scope="col" class="num">vs average</th>
+              <th scope="col" class="num">Month on month</th>
+              <th scope="col" class="num">Rank</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of geo.municipalities; track row.municipalityId) {
+              <tr>
+                <td class="font-medium text-ink-900">{{ row.municipalityName }}</td>
+                @if (row.hasData) {
+                  <td class="num">{{ formatMoney(row.price) }}</td>
+                  <td class="num"><ps-delta [value]="row.deviationFromAveragePercent" /></td>
+                  <td class="num"><ps-delta [value]="row.monthOverMonthPercent" /></td>
+                  <td class="num text-ink-500">{{ row.rank }} of {{ geo.municipalitiesWithData }}</td>
+                } @else {
+                  <td class="num text-ink-400" colspan="4">
+                    No observation for this period
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (unavailable().length > 0) {
+        <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+          The comparison average covers only the {{ geo.municipalitiesWithData }} municipalities
+          that reported. Municipalities without an observation are excluded rather than counted
+          as zero.
+        </p>
+      }
+    }
+  </section>
+
+  <!-- Commodity comparison -->
+  <section class="ps-card" aria-label="Commodity comparison within one municipality">
+    <div class="ps-card-header">
+      <div>
+        <h2 class="ps-card-title">Within one municipality</h2>
+        <p class="ps-card-subtitle">
+          Change from the first to the last recorded month, with historical volatility.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex w-44 flex-col gap-1.5">
+          <label class="ps-label" for="cmp-municipality">Municipality</label>
+          <select
+            id="cmp-municipality"
+            class="ps-select"
+            [value]="municipalityId()"
+            (change)="onMunicipalityChange($any($event.target).value)"
+          >
+            @for (item of reference.municipalities(); track item.id) {
+              <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex w-40 flex-col gap-1.5">
+          <label class="ps-label" for="cmp-sort">Sort by</label>
+          <select
+            id="cmp-sort"
+            class="ps-select"
+            [value]="sortBy()"
+            (change)="onSortChange($any($event.target).value)"
+          >
+            <option value="change">Largest change</option>
+            <option value="volatility">Most volatile</option>
+          </select>
+        </div>
+        <button
+          type="button"
+          class="ps-btn ps-btn-secondary"
+          [disabled]="!commodities.hasValue()"
+          (click)="exportCommodities()"
+        >
+          <ps-icon name="download" [size]="14" />
+          Export
+        </button>
+      </div>
+    </div>
+
+    @if (commodities.isLoading()) {
+      <ps-loading [lines]="5" />
+    } @else if (commodities.error()) {
+      <ps-error
+        message="The comparison could not be loaded."
+        [showRetry]="true"
+        (retry)="commodities.reload()"
+      />
+    } @else if (commodities.hasValue()) {
+      @if (sortedCommodities().length === 0) {
+        <ps-empty
+          title="No comparable commodities"
+          detail="A commodity needs at least two observations before a change can be reported."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th scope="col">Commodity</th>
+                <th scope="col">Category</th>
+                <th scope="col" class="num">First</th>
+                <th scope="col" class="num">Latest</th>
+                <th scope="col" class="num">Change</th>
+                <th scope="col" class="num">Volatility</th>
+                <th scope="col">Class</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of sortedCommodities(); track row.commodityId) {
+                <tr>
+                  <td class="font-medium text-ink-900">{{ row.commodityName }}</td>
+                  <td class="text-ink-500">{{ humanizeEnum(row.category) }}</td>
+                  <td class="num">{{ formatMoney(row.firstPrice) }}</td>
+                  <td class="num">{{ formatMoney(row.latestPrice) }}</td>
+                  <td class="num"><ps-delta [value]="row.changePercent" /></td>
+                  <td class="num">
+                    {{ row.volatilityPercent !== null ? row.volatilityPercent.toFixed(2) + '%' : '—' }}
+                  </td>
+                  <td>
+                    @if (row.volatilityClass) {
+                      <span class="ps-badge" [class]="volatilityBadge(row.volatilityClass)">
+                        {{ humanizeEnum(row.volatilityClass) }}
+                      </span>
+                    } @else {
+                      <span class="text-xs text-ink-400">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+          {{ commodities.value().volatilityBands }}
+        </p>
+      }
+    }
+  </section>
+</div>

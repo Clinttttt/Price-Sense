@@ -1,0 +1,24 @@
+## .NET
+bin/
+obj/
+*.user
+.vs/
+
+## Node / Angular
+node_modules/
+dist/
+.angular/
+*.tsbuildinfo
+
+## Environment overrides
+# appsettings.Development.json IS committed on purpose: it holds only non-secret
+# local values, and the base appsettings.json leaves every secret empty so a
+# deployment that forgets to supply one fails at startup.
+appsettings.Local.json
+.env
+.env.*
+
+## Editors
+.idea/
+*.swp
+.DS_Store

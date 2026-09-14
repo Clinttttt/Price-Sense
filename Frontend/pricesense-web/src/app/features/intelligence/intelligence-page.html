@@ -1,0 +1,669 @@
+<ps-page-header
+  title="Price intelligence"
+  subtitle="Every measure for one commodity in one municipality, with the figures each conclusion was drawn from."
+>
+  <div slot="filters" class="flex flex-wrap items-end gap-3 px-6 pb-4">
+    <div class="flex w-64 flex-col gap-1.5">
+      <label class="ps-label" for="commodity">Commodity</label>
+      <select
+        id="commodity"
+        class="ps-select"
+        [value]="commodityId() ?? ''"
+        (change)="onCommodityChange($any($event.target).value)"
+      >
+        @for (group of reference.byCategory(); track group.category) {
+          <optgroup [label]="group.label">
+            @for (item of group.commodities; track item.id) {
+              @if (item.observationCount > 0) {
+                <option [value]="item.id">
+                  {{ item.name }}{{ item.localName ? ' (' + item.localName + ')' : '' }}
+                </option>
+              }
+            }
+          </optgroup>
+        }
+      </select>
+    </div>
+
+    <div class="flex w-44 flex-col gap-1.5">
+      <label class="ps-label" for="municipality">Municipality</label>
+      <select
+        id="municipality"
+        class="ps-select"
+        [value]="municipalityId()"
+        (change)="onMunicipalityChange($any($event.target).value)"
+      >
+        @for (item of reference.municipalities(); track item.id) {
+          <option [value]="item.id">{{ item.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="flex w-40 flex-col gap-1.5">
+      <label class="ps-label" for="from">From</label>
+      <input
+        id="from"
+        class="ps-input"
+        type="month"
+        [value]="from()"
+        (change)="onFromChange($any($event.target).value)"
+      />
+    </div>
+
+    <div class="flex w-40 flex-col gap-1.5">
+      <label class="ps-label" for="to">To</label>
+      <input
+        id="to"
+        class="ps-input"
+        type="month"
+        [value]="to()"
+        (change)="onToChange($any($event.target).value)"
+      />
+    </div>
+
+    @if (hasRange()) {
+      <button type="button" class="ps-btn ps-btn-ghost" (click)="clearRange()">
+        <ps-icon name="close" [size]="13" />
+        Full history
+      </button>
+    }
+
+    <button
+      type="button"
+      class="ps-btn ps-btn-secondary ml-auto"
+      [disabled]="!summary.hasValue()"
+      (click)="exportSeries()"
+    >
+      <ps-icon name="download" [size]="14" />
+      Export CSV
+    </button>
+  </div>
+</ps-page-header>
+
+<div class="px-6 py-5">
+  @if (summary.isLoading()) {
+    <div class="ps-card"><ps-loading [lines]="6" /></div>
+  } @else if (summary.error()) {
+    <div class="ps-card">
+      <ps-error
+        message="No price observations are recorded for this combination, or the API could not be reached."
+        [showRetry]="true"
+        (retry)="summary.reload()"
+      />
+    </div>
+  } @else if (summary.hasValue()) {
+    @let data = summary.value();
+    @let trend = data.trend;
+
+    <!-- Headline card: the concept's commodity summary table -->
+    <section class="ps-card mb-4" aria-label="Commodity summary">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">
+            {{ data.series.commodityName }} — {{ data.series.municipalityName }}
+          </h2>
+          <p class="ps-card-subtitle">
+            {{ data.series.observationCount }} monthly observations,
+            {{ formatPeriod(data.series.firstPeriod) }} to {{ formatPeriod(data.series.latestPeriod) }}
+          </p>
+        </div>
+        <span class="ps-badge ps-badge-neutral">{{ data.series.commodityCode }}</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-6">
+        <ps-metric
+          label="Latest price"
+          [value]="formatMoney(trend.latestPrice) + ' / ' + data.series.unit"
+          [caption]="'as of ' + formatPeriodLong(trend.latestPeriod)"
+        />
+
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Month on month</span>
+          <span class="ps-metric"><ps-delta [value]="trend.monthOverMonthPercent" [large]="true" /></span>
+          <span class="text-xs text-ink-500">
+            @if (trend.previousPeriodPrice !== null) {
+              from {{ formatMoney(trend.previousPeriodPrice) }}
+            } @else {
+              previous month not recorded
+            }
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Year on year</span>
+          <span class="ps-metric"><ps-delta [value]="trend.yearOverYearPercent" [large]="true" /></span>
+          <span class="text-xs text-ink-500">
+            @if (trend.sameMonthLastYearPrice !== null) {
+              from {{ formatMoney(trend.sameMonthLastYearPrice) }}
+            } @else {
+              same month last year not recorded
+            }
+          </span>
+        </div>
+
+        <ps-metric
+          label="3-month trend"
+          [value]="trendLabel(trend.threeMonthTrend)"
+          [caption]="
+            trend.threeMonthSlopePercentPerMonth !== null
+              ? formatPercent(trend.threeMonthSlopePercentPerMonth, 2) + ' per month'
+              : null
+          "
+          [compact]="true"
+        />
+
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Volatility</span>
+          <span class="mt-0.5">
+            @if (data.volatility.hasResult) {
+              <span class="ps-badge" [class]="volatilityBadge(data.volatility.class)">
+                {{ humanizeEnum(data.volatility.class) }}
+              </span>
+            } @else {
+              <span class="ps-badge ps-badge-neutral">Not enough data</span>
+            }
+          </span>
+          <span class="text-xs text-ink-500">
+            @if (data.volatility.monthlyReturnStdDevPercent !== null) {
+              {{ data.volatility.monthlyReturnStdDevPercent.toFixed(2) }}% monthly variation
+            } @else {
+              needs {{ data.volatility.requiredObservations }} observations
+            }
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Price pressure</span>
+          <span class="mt-0.5">
+            @if (data.pressure.hasResult) {
+              <span class="ps-badge" [class]="pressureBadge(data.pressure.classification)">
+                {{ humanizeEnum(data.pressure.classification) }}
+              </span>
+            } @else {
+              <span class="ps-badge ps-badge-neutral">Not enough data</span>
+            }
+          </span>
+          <span class="text-xs text-ink-500">
+            @if (data.pressure.score !== null) {
+              score {{ data.pressure.score.toFixed(1) }} of 100
+            }
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-ink-100 p-4 text-sm md:grid-cols-4">
+        <div class="flex justify-between gap-2">
+          <span class="text-ink-500">Historical average</span>
+          <span class="tnum font-medium text-ink-900">{{ formatMoney(trend.averagePrice) }}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-ink-500">Lowest</span>
+          <span class="tnum font-medium text-ink-900">
+            {{ formatMoney(trend.minimumPrice) }}
+            <span class="font-normal text-ink-500">({{ formatPeriod(trend.minimumPeriod) }})</span>
+          </span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-ink-500">Highest</span>
+          <span class="tnum font-medium text-ink-900">
+            {{ formatMoney(trend.maximumPrice) }}
+            <span class="font-normal text-ink-500">({{ formatPeriod(trend.maximumPeriod) }})</span>
+          </span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-ink-500">3-month average</span>
+          <span class="tnum font-medium text-ink-900">{{ formatMoney(trend.rollingAverage3) }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- History and projection -->
+    <section class="ps-card mb-4" aria-label="Price history and projection">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Price history and short-term projection</h2>
+          <p class="ps-card-subtitle">
+            @if (data.forecast.hasResult) {
+              Projection uses {{ data.forecast.selectedMethodName }}, selected because it had the
+              lowest error when tested against this series' own history. It is a statistical
+              projection, not a guaranteed price.
+            } @else {
+              Observed monthly prices.
+            }
+          </p>
+        </div>
+        <button
+          type="button"
+          class="ps-btn ps-btn-ghost"
+          title="Save this chart as an image"
+          (click)="downloadPriceChart()"
+        >
+          <ps-icon name="download" [size]="13" />
+          Chart
+        </button>
+      </div>
+      <div class="p-2">
+        <ps-chart #priceChartRef [option]="priceChart()" [height]="320" />
+      </div>
+
+      @if (data.forecast.hasResult) {
+        <div class="border-t border-ink-100 p-4">
+          <div class="mb-3 flex flex-wrap gap-4">
+            @for (point of data.forecast.points; track point.period) {
+              <div class="flex flex-col gap-0.5">
+                <span class="ps-label">{{ formatPeriod(point.period) }}</span>
+                <span class="tnum text-lg font-semibold text-ink-900">
+                  {{ formatMoney(point.projected) }}
+                </span>
+                @if (point.lowerBound !== null && point.upperBound !== null) {
+                  <span class="tnum text-xs text-ink-500">
+                    {{ formatMoney(point.lowerBound) }} – {{ formatMoney(point.upperBound) }}
+                  </span>
+                }
+              </div>
+            }
+          </div>
+
+          <details class="text-sm">
+            <summary class="cursor-pointer text-primary hover:underline">
+              How the projection method was chosen
+            </summary>
+            <div class="mt-3 overflow-x-auto">
+              <table class="ps-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Method</th>
+                    <th scope="col" class="num">Tested on</th>
+                    <th scope="col" class="num">Mean abs. error</th>
+                    <th scope="col" class="num">RMSE</th>
+                    <th scope="col" class="num">MAPE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of data.forecast.accuracy; track row.method) {
+                    <tr>
+                      <td [class.font-medium]="row.isSelected" [class.text-ink-900]="row.isSelected">
+                        {{ row.methodName }}
+                        @if (row.isSelected) {
+                          <span class="ps-badge ps-badge-primary ml-1.5">selected</span>
+                        }
+                      </td>
+                      <td class="num">
+                        {{ row.evaluatedOrigins > 0 ? row.evaluatedOrigins + ' months' : '—' }}
+                      </td>
+                      <td class="num">
+                        {{ row.meanAbsoluteError !== null ? formatMoney(row.meanAbsoluteError) : '—' }}
+                      </td>
+                      <td class="num">
+                        {{ row.rootMeanSquaredError !== null ? formatMoney(row.rootMeanSquaredError) : '—' }}
+                      </td>
+                      <td class="num">
+                        {{
+                          row.meanAbsolutePercentageError !== null
+                            ? row.meanAbsolutePercentageError.toFixed(2) + '%'
+                            : '—'
+                        }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <p class="mt-2 text-xs text-ink-500">
+                Each method was asked to predict months it had not seen, using only the data
+                available before them. A dash means the method needed more history than those
+                test points could provide.
+              </p>
+            </div>
+          </details>
+        </div>
+      } @else {
+        <div class="border-t border-ink-100">
+          <ps-insufficient
+            analytic="Short-term projection"
+            [required]="data.forecast.requiredObservations"
+            [available]="data.forecast.observationCount"
+            note="Forecasts are withheld rather than shown from too little history."
+          />
+        </div>
+      }
+    </section>
+
+    <!-- Provincial benchmark -->
+    <section class="ps-card mb-4" aria-label="Provincial benchmark">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Against the provincial benchmark</h2>
+          <p class="ps-card-subtitle">
+            The Philippine Statistics Authority publishes retail prices at province level. Municipal
+            figures are compared against it — never replaced by it.
+          </p>
+        </div>
+        @if (data.benchmark.hasResult) {
+          <span class="ps-badge ps-badge-primary">{{ data.benchmark.geography }}</span>
+        }
+      </div>
+
+      @if (data.benchmark.hasResult) {
+        <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-4">
+          <ps-metric
+            label="{{ data.series.municipalityName }}"
+            [value]="formatMoney(trend.latestPrice)"
+            [caption]="formatPeriodLong(trend.latestPeriod)"
+            [compact]="true"
+          />
+          <ps-metric
+            label="Surigao del Sur (PSA)"
+            [value]="formatMoney(data.benchmark.priceAtLocalLatestPeriod ?? data.benchmark.latestPrice)"
+            [caption]="
+              data.benchmark.priceAtLocalLatestPeriod !== null
+                ? 'same month, published'
+                : 'latest published: ' + formatPeriod(data.benchmark.latestPeriod)
+            "
+            [compact]="true"
+          />
+          <div class="flex flex-col gap-1">
+            <span class="ps-label">Difference</span>
+            <span class="mt-0.5">
+              @if (data.benchmark.deviationPercent !== null) {
+                <ps-delta [value]="data.benchmark.deviationPercent" [large]="true" />
+              } @else {
+                <span class="text-sm text-ink-400">Not comparable</span>
+              }
+            </span>
+            <span class="text-xs text-ink-500">
+              @if (data.benchmark.deviationPercent !== null) {
+                local versus provincial
+              } @else {
+                no published figure for this month
+              }
+            </span>
+          </div>
+          <ps-metric
+            label="Published months"
+            [value]="formatNumber(data.benchmark.observationCount)"
+            caption="in the selected range"
+            [compact]="true"
+          />
+        </div>
+
+        <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+          Source: {{ data.benchmark.source }}, series
+          <span class="font-mono">{{ data.benchmark.psaLabel }}</span
+          >. The provincial figure covers the whole of Surigao del Sur, so a municipality sitting
+          above or below it is expected — the size and persistence of that gap is the useful signal.
+        </p>
+      } @else {
+        <div class="flex items-start gap-2.5 p-4">
+          <span class="mt-0.5 text-ink-400"><ps-icon name="info" [size]="15" /></span>
+          <p class="text-sm text-ink-600">{{ data.benchmark.unavailable }}</p>
+        </div>
+      }
+    </section>
+
+    <!-- Insights and pressure rubric -->
+    <div class="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <section class="ps-card" aria-label="Generated insights">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Insights</h2>
+            <p class="ps-card-subtitle">
+              Produced by fixed rules from the figures above. The same data always yields the
+              same statements.
+            </p>
+          </div>
+        </div>
+
+        @if (data.insights.length > 0) {
+          <ul class="divide-y divide-ink-100">
+            @for (insight of data.insights; track insight.code) {
+              <li class="p-4">
+                <div class="flex items-start justify-between gap-3">
+                  <p class="text-sm font-semibold text-ink-900">{{ insight.title }}</p>
+                  <span class="ps-badge" [class]="insightBadge(insight.severity)">
+                    {{ insight.severity }}
+                  </span>
+                </div>
+                <p class="mt-1 text-sm text-ink-600">{{ insight.detail }}</p>
+                <details class="mt-2">
+                  <summary class="cursor-pointer text-xs text-primary hover:underline">
+                    Figures used
+                  </summary>
+                  <dl class="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                    @for (entry of evidenceEntries(insight.evidence); track entry[0]) {
+                      <div class="flex justify-between gap-2 border-b border-ink-100 py-0.5">
+                        <dt class="text-ink-500">{{ entry[0] }}</dt>
+                        <dd class="tnum text-right font-medium text-ink-800">{{ entry[1] }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </details>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="p-4 text-sm text-ink-500">
+            No rule matched this series. Nothing unusual is happening, which is itself a result.
+          </div>
+        }
+      </section>
+
+      <section class="ps-card" aria-label="Price pressure breakdown">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Price pressure breakdown</h2>
+            <p class="ps-card-subtitle">
+              Every contributing measure, so the classification is never a black box.
+            </p>
+          </div>
+          @if (data.pressure.hasResult) {
+            <span class="ps-badge" [class]="pressureBadge(data.pressure.classification)">
+              {{ humanizeEnum(data.pressure.classification) }}
+            </span>
+          }
+        </div>
+
+        <div class="divide-y divide-ink-100">
+          @for (component of data.pressure.components; track component.key) {
+            <div class="p-4" [class.opacity-60]="!component.isAvailable">
+              <div class="flex items-baseline justify-between gap-3">
+                <span class="text-sm font-medium text-ink-900">{{ component.label }}</span>
+                <span class="tnum text-sm">
+                  @if (component.isAvailable) {
+                    <span class="font-semibold text-ink-900">
+                      {{ component.rawValue?.toFixed(2) }}{{ component.rawUnit === '%' ? '%' : '' }}
+                    </span>
+                    <span class="ml-1.5 text-xs text-ink-500">
+                      weight {{ component.weight.toFixed(0) }}
+                    </span>
+                  } @else {
+                    <span class="text-xs text-ink-500">not available</span>
+                  }
+                </span>
+              </div>
+              <p class="mt-0.5 text-xs text-ink-500">{{ component.explanation }}</p>
+
+              @if (component.isAvailable && component.normalized !== null) {
+                <!-- Centre-anchored bar: it grows right for upward contribution and
+                     left for downward, so sign is visible without reading the number. -->
+                <div class="relative mt-2 h-1.5 rounded-full bg-ink-100">
+                  <span class="absolute inset-y-0 left-1/2 w-px bg-ink-300"></span>
+                  <span
+                    class="absolute inset-y-0 rounded-full"
+                    [style.left.%]="barLeft(component.normalized)"
+                    [style.width.%]="barWidth(component.normalized)"
+                    [style.background-color]="barColor(component.normalized)"
+                  ></span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (data.pressure.unavailableComponents.length > 0) {
+          <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+            Unavailable measures are excluded from the weighting rather than counted as zero, so
+            the score reflects only what the data supports.
+          </p>
+        }
+      </section>
+    </div>
+
+    <!-- Seasonality and anomalies -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <section class="ps-card" aria-label="Seasonal pattern">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Seasonal pattern</h2>
+            <p class="ps-card-subtitle">
+              Each month against the underlying trend, so a rising price is not mistaken for
+              seasonality.
+            </p>
+          </div>
+          @if (peakMonthName(); as peak) {
+            <span class="ps-badge ps-badge-accent">Peak: {{ peak }}</span>
+          }
+          @if (data.seasonality.hasResult) {
+            <button
+              type="button"
+              class="ps-btn ps-btn-ghost"
+              title="Save this chart as an image"
+              (click)="downloadSeasonalityChart()"
+            >
+              <ps-icon name="download" [size]="13" />
+              Chart
+            </button>
+          }
+        </div>
+
+        @if (data.seasonality.hasResult) {
+          <div class="p-2">
+            <ps-chart #seasonalityChartRef [option]="seasonalityChart()" [height]="240" />
+          </div>
+          <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+            Based on {{ data.seasonality.ratioCount }} detrended monthly ratios across
+            {{ data.seasonality.qualifyingYears }} years. Spread between the highest and lowest
+            month is {{ data.seasonality.strengthIndexPoints?.toFixed(1) }} index points.
+          </p>
+        } @else {
+          <ps-insufficient
+            analytic="Seasonal analysis"
+            [required]="data.seasonality.requiredObservations"
+            [available]="data.seasonality.observationCount"
+            note="Two full years are needed before a recurring pattern can be separated from the trend."
+          />
+        }
+      </section>
+
+      <section class="ps-card" aria-label="Abnormal price changes">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Abnormal price changes</h2>
+            <p class="ps-card-subtitle">
+              Months whose change was far outside this commodity's own normal movement.
+            </p>
+          </div>
+        </div>
+
+        @if (!data.anomalies.hasResult) {
+          <ps-insufficient
+            analytic="Anomaly detection"
+            [required]="data.anomalies.requiredObservations"
+            [available]="data.anomalies.observationCount"
+          />
+        } @else if (data.anomalies.anomalies.length === 0) {
+          <div class="flex flex-col gap-1.5 p-4">
+            <p class="flex items-center gap-1.5 text-sm font-medium text-ink-800">
+              <span class="text-fall"><ps-icon name="check" [size]="14" /></span>
+              No abnormal movements detected
+            </p>
+            <p class="text-sm text-ink-500">
+              Typical monthly change is
+              {{ data.anomalies.medianChangePercent?.toFixed(2) }}%. Nothing in
+              {{ data.anomalies.returnCount }} monthly changes exceeded the detection threshold.
+            </p>
+          </div>
+        } @else {
+          <div class="max-h-72 overflow-y-auto">
+            <table class="ps-table">
+              <thead>
+                <tr>
+                  <th scope="col">Period</th>
+                  <th scope="col" class="num">From</th>
+                  <th scope="col" class="num">To</th>
+                  <th scope="col" class="num">Change</th>
+                  <th scope="col">Severity</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (anomaly of data.anomalies.anomalies; track anomaly.period) {
+                  <tr>
+                    <td>{{ formatPeriod(anomaly.period) }}</td>
+                    <td class="num">{{ formatMoney(anomaly.previousPrice) }}</td>
+                    <td class="num font-medium text-ink-900">{{ formatMoney(anomaly.price) }}</td>
+                    <td class="num"><ps-delta [value]="anomaly.changePercent" /></td>
+                    <td>
+                      <span class="ps-badge" [class]="insightBadge(anomaly.severity === 'Moderate' ? 'Watch' : 'Alert')">
+                        {{ anomaly.severity }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+            Flagged when a change is both statistically extreme against this series and at least
+            5 percentage points in size, so trivial moves on stable commodities are not reported.
+          </p>
+        }
+      </section>
+    </div>
+    <!-- Monthly record -->
+    <section class="ps-card mt-4" aria-label="Monthly observations">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Monthly record</h2>
+          <p class="ps-card-subtitle">
+            Every observation behind the figures above, newest first. This is what every statistic on
+            this page is computed from.
+          </p>
+        </div>
+        <span class="ps-badge ps-badge-neutral">
+          {{ formatNumber(data.points.length) }} months
+        </span>
+      </div>
+
+      <div class="max-h-96 overflow-y-auto">
+        <table class="ps-table">
+          <thead>
+            <tr>
+              <th scope="col">Period</th>
+              <th scope="col" class="num">Price</th>
+              <th scope="col" class="num">Change</th>
+              <th scope="col" class="num">Provincial (PSA)</th>
+              <th scope="col" class="num">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of monthlyRecord(); track row.period) {
+              <tr>
+                <td>{{ formatPeriod(row.period) }}</td>
+                <td class="num font-medium text-ink-900">{{ formatMoney(row.price) }}</td>
+                <td class="num"><ps-delta [value]="row.changePercent" /></td>
+                <td class="num text-ink-600">
+                  {{ row.benchmark !== null ? formatMoney(row.benchmark) : '—' }}
+                </td>
+                <td class="num"><ps-delta [value]="row.deviationPercent" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+        A blank change means the preceding month is not on record — it is left empty rather than
+        compared against an older month, which would report a multi-month move as one month's change.
+      </p>
+    </section>
+  }
+</div>

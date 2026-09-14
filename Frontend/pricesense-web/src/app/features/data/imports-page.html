@@ -1,0 +1,249 @@
+<ps-page-header
+  title="Data & provenance"
+  subtitle="Where every figure in this platform came from, and which dataset produced it."
+>
+  <div slot="actions" class="flex flex-wrap items-center gap-2">
+    <a routerLink="/data/sources" class="ps-btn ps-btn-secondary">Sources</a>
+    @if (auth.isAuthenticated()) {
+      <a routerLink="/data/upload" class="ps-btn ps-btn-primary">
+        <ps-icon name="upload" [size]="14" />
+        Import CSV
+      </a>
+    } @else {
+      <a routerLink="/sign-in" class="ps-btn ps-btn-secondary">Sign in to import</a>
+    }
+  </div>
+</ps-page-header>
+
+<div class="px-6 py-5">
+  <!-- Current dataset composition -->
+  <section class="ps-card mb-4" aria-label="Current reference data">
+    <div class="ps-card-header">
+      <div>
+        <h2 class="ps-card-title">Current coverage</h2>
+        <p class="ps-card-subtitle">
+          Observations are never replaced when new periods arrive, so history accumulates.
+        </p>
+      </div>
+      <a routerLink="/catalogue" class="ps-btn ps-btn-ghost">
+        {{ formatNumber(reference.commodities().length) }} monitored commodities
+        <ps-icon name="arrow-right" [size]="13" />
+      </a>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="ps-table">
+        <thead>
+          <tr>
+            <th scope="col">Municipality</th>
+            <th scope="col" class="num">Observations</th>
+            <th scope="col">Earliest</th>
+            <th scope="col">Latest</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of reference.municipalities(); track item.id) {
+            <tr>
+              <td class="font-medium text-ink-900">{{ item.name }}</td>
+              <td class="num">{{ formatNumber(item.observationCount) }}</td>
+              <td>{{ formatPeriod(item.earliestPeriod) }}</td>
+              <td>{{ formatPeriod(item.latestPeriod) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Provincial benchmark -->
+  <section class="ps-card mb-4" aria-label="Provincial benchmark source">
+    <div class="ps-card-header">
+      <div>
+        <h2 class="ps-card-title">Provincial benchmark — PSA OpenSTAT</h2>
+        <p class="ps-card-subtitle">
+          The one external source this platform reads. It publishes retail prices at province level,
+          so it cannot supply municipal figures — it supplies something to compare them against.
+        </p>
+      </div>
+      @if (auth.isAuthenticated()) {
+        <button type="button" class="ps-btn ps-btn-secondary" [disabled]="isSyncing()" (click)="syncPsa()">
+          <ps-icon name="download" [size]="14" />
+          {{ isSyncing() ? 'Retrieving…' : 'Sync from PSA' }}
+        </button>
+      }
+    </div>
+
+    <div class="px-4 py-3 text-sm text-ink-600">
+      <p>
+        {{ formatNumber(reference.benchmarkedCount()) }} of
+        {{ formatNumber(reference.commodities().length) }} monitored commodities have a published
+        Surigao del Sur series. Each is matched to PSA by its exact official label, so if PSA renames
+        a commodity the sync reports it as unmapped rather than quietly reading a different series.
+      </p>
+      @if (isSyncing()) {
+        <p class="mt-2 text-xs text-ink-500">
+          Retrieving nine years across more than fifty series. The client paces itself under PSA's
+          rate limit, so this takes up to a minute.
+        </p>
+      }
+    </div>
+
+    @if (syncError(); as message) {
+      <p
+        class="mx-4 mb-4 flex items-start gap-1.5 rounded-md border border-ink-200 bg-rise-soft px-2.5 py-2 text-sm text-rise"
+        role="alert"
+      >
+        <span class="mt-px"><ps-icon name="alert" [size]="14" /></span>
+        {{ message }}
+      </p>
+    }
+
+    @if (syncResult(); as sync) {
+      <div class="border-t border-ink-100 p-4">
+        <div class="mb-3 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+          <div class="flex flex-col gap-0.5">
+            <span class="ps-label">Series with data</span>
+            <span class="tnum text-lg font-semibold text-ink-900">
+              {{ sync.seriesWithData }} / {{ sync.seriesRequested }}
+            </span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="ps-label">Figures added</span>
+            <span class="tnum text-lg font-semibold text-ink-900">{{ formatNumber(sync.added) }}</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="ps-label">Figures revised</span>
+            <span class="tnum text-lg font-semibold text-ink-900">{{ formatNumber(sync.revised) }}</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="ps-label">Coverage</span>
+            <span class="text-sm text-ink-800">
+              {{ formatPeriod(sync.coverageStart) }} – {{ formatPeriod(sync.coverageEnd) }}
+            </span>
+          </div>
+        </div>
+
+        @if (sync.seriesUnavailable > 0) {
+          <details class="text-sm">
+            <summary class="cursor-pointer text-primary hover:underline">
+              {{ sync.seriesUnavailable }} commodities have no published provincial figures
+            </summary>
+            <ul class="mt-2 flex flex-col gap-1 text-xs text-ink-600">
+              @for (outcome of sync.outcomes; track outcome.commodityCode) {
+                @if (outcome.problem) {
+                  <li class="border-b border-ink-100 py-1">
+                    <span class="font-medium text-ink-800">{{ outcome.commodityName }}</span> —
+                    {{ outcome.problem }}
+                  </li>
+                }
+              }
+            </ul>
+            <p class="mt-2 text-xs text-ink-500">
+              An absent cell is not an error. PSA surveys a fixed national list, and not every
+              commodity trades in reportable volume in every province.
+            </p>
+          </details>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Import history -->
+  <section class="ps-card" aria-label="Import history">
+    <div class="ps-card-header">
+      <div>
+        <h2 class="ps-card-title">Import history</h2>
+        <p class="ps-card-subtitle">
+          Each row records its source, coverage, row counts, and a checksum of the file.
+        </p>
+      </div>
+    </div>
+
+    @if (imports.isLoading()) {
+      <ps-loading [lines]="4" />
+    } @else if (imports.error()) {
+      <ps-error
+        message="The import history could not be loaded."
+        [showRetry]="true"
+        (retry)="imports.reload()"
+      />
+    } @else if (imports.hasValue()) {
+      @if (imports.value().items.length === 0) {
+        <ps-empty
+          title="No imports recorded"
+          detail="Upload a CSV of price records to begin building local history."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col">File</th>
+                <th scope="col">Coverage</th>
+                <th scope="col" class="num">Accepted</th>
+                <th scope="col" class="num">Duplicates</th>
+                <th scope="col" class="num">Rejected</th>
+                <th scope="col">Status</th>
+                <th scope="col">Imported</th>
+                <th scope="col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of imports.value().items; track item.id) {
+                <tr>
+                  <td class="font-medium text-ink-900">{{ item.sourceProvider }}</td>
+                  <td class="text-ink-600">{{ item.fileName }}</td>
+                  <td>
+                    {{ formatPeriod(item.coverageStart) }} – {{ formatPeriod(item.coverageEnd) }}
+                  </td>
+                  <td class="num">{{ formatNumber(item.acceptedRows + item.revisedRows) }}</td>
+                  <td class="num">{{ formatNumber(item.duplicateRows) }}</td>
+                  <td class="num">{{ formatNumber(item.rejectedRows) }}</td>
+                  <td>
+                    <span class="ps-badge" [class]="statusBadge(item.status)">
+                      {{ humanizeEnum(item.status) }}
+                    </span>
+                  </td>
+                  <td class="text-ink-500">{{ formatDateTime(item.importedAt) }}</td>
+                  <td>
+                    <a
+                      [routerLink]="['/data', item.id]"
+                      class="ps-btn ps-btn-ghost px-1.5"
+                      [attr.aria-label]="'View details for ' + item.fileName"
+                    >
+                      <ps-icon name="arrow-right" [size]="14" />
+                    </a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+
+  <!-- Attribution -->
+  <div class="mt-4 flex items-start gap-2.5 rounded-lg border border-ink-200 bg-white p-4">
+    <span class="mt-0.5 text-ink-400"><ps-icon name="info" [size]="15" /></span>
+    <div class="flex-1 text-sm text-ink-600">
+      <p class="font-medium text-ink-900">Where this information comes from</p>
+      <p class="mt-1">
+        The commodity descriptions, units and groupings follow the PSA Retail Price Survey, DA Bantay
+        Presyo and the DTI Suggested Retail Price bulletin. The municipal statistics are PSA census
+        figures. The provincial benchmark is retrieved from PSA OpenSTAT. Every figure is produced by a
+        published statistical method, and no model generates any number or interpretation.
+      </p>
+      <p class="mt-2">
+        Any import listed as <strong class="font-medium">Synthetic — Demo</strong> holds generated
+        prices, produced deterministically so the analytics could be verified before municipal
+        collection began. It is labelled as synthetic in its own provenance record rather than presented
+        as survey data.
+      </p>
+      <a routerLink="/data/sources" class="ps-btn ps-btn-secondary mt-3">
+        Full sources and attribution
+        <ps-icon name="arrow-right" [size]="13" />
+      </a>
+    </div>
+  </div>
+</div>

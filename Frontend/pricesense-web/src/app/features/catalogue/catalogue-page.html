@@ -1,0 +1,328 @@
+<ps-page-header
+  title="Monitored commodities"
+  subtitle="Every commodity tracked here appears in an official Philippine price monitoring instrument, using the published description and unit so a figure collected locally is comparable with a published one."
+>
+  <div slot="actions" class="flex flex-wrap items-center gap-2">
+    <button type="button" class="ps-btn ps-btn-secondary" (click)="exportCatalogue()">
+      <ps-icon name="download" [size]="14" />
+      Export list
+    </button>
+    @if (auth.isAuthenticated()) {
+      <button type="button" class="ps-btn ps-btn-primary" (click)="startCreate()">
+        Add commodity
+      </button>
+    }
+  </div>
+  <div slot="filters" class="flex flex-wrap items-end gap-3 px-6 pb-4">
+    <div class="flex w-72 flex-col gap-1.5">
+      <label class="ps-label" for="search">Search</label>
+      <input
+        id="search"
+        class="ps-input"
+        type="search"
+        placeholder="Name, local name, or code"
+        [value]="search()"
+        (input)="onSearch($any($event.target).value)"
+      />
+    </div>
+
+    <div class="flex w-56 flex-col gap-1.5">
+      <label class="ps-label" for="tier">Provincial benchmark</label>
+      <select
+        id="tier"
+        class="ps-select"
+        [value]="tierFilter()"
+        (change)="onTierChange($any($event.target).value)"
+      >
+        <option value="all">All commodities</option>
+        <option value="benchmarked">With PSA benchmark only</option>
+      </select>
+    </div>
+  </div>
+</ps-page-header>
+
+<div class="px-6 py-5">
+  @if (reference.isLoading()) {
+    <div class="ps-card"><ps-loading [lines]="6" /></div>
+  } @else {
+    @if (savedMessage(); as message) {
+      <p
+        class="mb-4 flex items-start gap-1.5 rounded-md border border-ink-200 bg-fall-soft px-2.5 py-2 text-sm text-fall"
+        role="status"
+      >
+        <span class="mt-px"><ps-icon name="check" [size]="14" /></span>
+        {{ message }}
+      </p>
+    }
+
+    @if (isEditorOpen()) {
+      <section class="ps-card mb-4" aria-label="Commodity editor">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">
+              {{ isCreating() ? 'Add a commodity' : 'Edit ' + (editing()?.name ?? '') }}
+            </h2>
+            <p class="ps-card-subtitle">
+              Use the official description and unit from a monitoring instrument, so figures stay
+              comparable with published ones.
+            </p>
+          </div>
+        </div>
+
+        <form class="flex flex-col gap-4 p-4" (ngSubmit)="save()">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div class="flex flex-col gap-1.5">
+              <label class="ps-label" for="edit-code">Code</label>
+              <input
+                id="edit-code"
+                class="ps-input font-mono"
+                name="code"
+                required
+                placeholder="e.g. VEG_KANGKONG"
+                [disabled]="!isCreating()"
+                [ngModel]="formCode()"
+                (ngModelChange)="formCode.set($event)"
+              />
+              <p class="text-xs text-ink-500">
+                @if (isCreating()) {
+                  Uppercase with underscores. This is what CSV imports match on.
+                } @else {
+                  The code cannot be changed — imports match on it, so changing it would break every
+                  future upload that still used the old value.
+                }
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label class="ps-label" for="edit-name">Official description</label>
+              <input
+                id="edit-name"
+                class="ps-input"
+                name="name"
+                required
+                placeholder="e.g. Kangkong"
+                [ngModel]="formName()"
+                (ngModelChange)="formName.set($event)"
+              />
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label class="ps-label" for="edit-category">Category</label>
+              <select
+                id="edit-category"
+                class="ps-select"
+                name="category"
+                [ngModel]="formCategory()"
+                (ngModelChange)="formCategory.set($event)"
+              >
+                @for (option of categories; track option) {
+                  <option [value]="option">{{ humanizeEnum(option) }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label class="ps-label" for="edit-unit">Unit</label>
+              <select
+                id="edit-unit"
+                class="ps-select"
+                name="unit"
+                [ngModel]="formUnit()"
+                (ngModelChange)="formUnit.set($event)"
+              >
+                @for (option of units; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
+              <p class="text-xs text-ink-500">
+                Only these three units occur officially. Bundled greens are priced per kilogram with
+                the bundle count recorded as a specification.
+              </p>
+            </div>
+          </div>
+
+          @if (!isCreating()) {
+            <label
+              class="flex cursor-pointer items-start gap-2.5 rounded-md border border-ink-200 bg-ink-50 p-3"
+            >
+              <input
+                type="checkbox"
+                class="mt-0.5"
+                name="isActive"
+                [ngModel]="formIsActive()"
+                (ngModelChange)="formIsActive.set($event)"
+              />
+              <span class="flex flex-col gap-0.5">
+                <span class="text-sm font-medium text-ink-900">Actively monitored</span>
+                <span class="text-xs text-ink-500">
+                  Turning this off removes the commodity from collection sheets and selectors. Its
+                  price history is kept — observations are never deleted to hide a commodity, because
+                  that would silently change every historical statistic that used them.
+                </span>
+              </span>
+            </label>
+          }
+
+          @if (saveError(); as message) {
+            <p
+              class="flex items-start gap-1.5 rounded-md border border-ink-200 bg-rise-soft px-2.5 py-2 text-sm text-rise"
+              role="alert"
+            >
+              <span class="mt-px"><ps-icon name="alert" [size]="14" /></span>
+              {{ message }}
+            </p>
+          }
+
+          <div class="flex items-center gap-2">
+            <button type="submit" class="ps-btn ps-btn-primary" [disabled]="isSaving()">
+              {{ isSaving() ? 'Saving…' : isCreating() ? 'Add commodity' : 'Save changes' }}
+            </button>
+            <button type="button" class="ps-btn ps-btn-secondary" (click)="cancelEdit()">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    <!-- Catalogue provenance strip -->
+    <section class="ps-card mb-4" aria-label="Catalogue composition">
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-4">
+        <ps-metric
+          label="Commodities"
+          [value]="formatNumber(reference.commodities().length)"
+          caption="across {{ reference.byCategory().length }} groups"
+        />
+        <ps-metric
+          label="With PSA benchmark"
+          [value]="formatNumber(reference.benchmarkedCount())"
+          caption="Surigao del Sur series exists"
+        />
+        <ps-metric
+          label="Municipalities"
+          [value]="formatNumber(reference.municipalities().length)"
+          caption="all coastal"
+        />
+        <ps-metric label="Units in use" [value]="unitSummary()" caption="official vocabulary" [compact]="true" />
+      </div>
+
+      <div class="flex items-start gap-2.5 border-t border-ink-100 px-4 py-3 text-xs text-ink-500">
+        <span class="mt-px text-ink-400"><ps-icon name="info" [size]="13" /></span>
+        <p>
+          Names, units and groupings follow the PSA Retail Price Survey, DA Bantay Presyo and the DTI
+          Suggested Retail Price bulletin. Officially only three units occur — kilogram, piece and
+          litre; bundled greens are still priced per kilogram, with the bundle count recorded as a
+          specification rather than a unit. Local names are shown only where an official description
+          states the pair, because a wrong name is worse than none in a market. The prices in this
+          demonstration database are synthetic; see
+          <a routerLink="/data" class="text-primary hover:underline">Data &amp; provenance</a>.
+        </p>
+      </div>
+    </section>
+
+    @if (groups().length === 0) {
+      <div class="ps-card">
+        <ps-empty
+          title="No commodity matches"
+          detail="Try a shorter search term, or clear the benchmark filter."
+        />
+      </div>
+    } @else {
+      <p class="mb-3 text-sm text-ink-500">
+        Showing {{ formatNumber(matchCount()) }} of
+        {{ formatNumber(reference.commodities().length) }} commodities.
+      </p>
+
+      <div class="flex flex-col gap-4">
+        @for (group of groups(); track group.category) {
+          <section class="ps-card" [attr.aria-label]="group.label">
+            <div class="ps-card-header">
+              <div>
+                <h2 class="ps-card-title">{{ group.label }}</h2>
+                <p class="ps-card-subtitle">
+                  {{ group.commodities.length }}
+                  {{ group.commodities.length === 1 ? 'commodity' : 'commodities' }}
+                </p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="ps-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Official description</th>
+                    <th scope="col">Local name</th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Unit</th>
+                    <th scope="col">Benchmark</th>
+                    <th scope="col" class="num">Records</th>
+                    <th scope="col">Coverage</th>
+                    @if (auth.isAuthenticated()) {
+                      <th scope="col"><span class="sr-only">Edit</span></th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (commodity of group.commodities; track commodity.id) {
+                    <tr>
+                      <td class="font-medium text-ink-900">
+                        {{ commodity.name }}
+                        @if (commodity.note) {
+                          <span
+                            class="ml-1 inline-flex align-middle text-ink-400"
+                            [title]="commodity.note"
+                          >
+                            <ps-icon name="info" [size]="12" />
+                          </span>
+                        }
+                      </td>
+                      <td class="text-ink-600">
+                        {{ commodity.localName ?? '—' }}
+                      </td>
+                      <td class="font-mono text-xs text-ink-600">{{ commodity.code }}</td>
+                      <td class="text-ink-600">{{ commodity.defaultUnit }}</td>
+                      <td>
+                        <span
+                          class="ps-badge"
+                          [class]="tierBadge(commodity.tier)"
+                          [title]="
+                            commodity.psaLabel
+                              ? tierExplanation(commodity.tier) + ' PSA series: ' + commodity.psaLabel
+                              : tierExplanation(commodity.tier)
+                          "
+                        >
+                          {{ tierLabel(commodity.tier) }}
+                        </span>
+                      </td>
+                      <td class="num">{{ formatNumber(commodity.observationCount) }}</td>
+                      <td class="text-ink-500">
+                        @if (commodity.earliestPeriod) {
+                          {{ formatPeriod(commodity.earliestPeriod) }} –
+                          {{ formatPeriod(commodity.latestPeriod) }}
+                        } @else {
+                          No records yet
+                        }
+                      </td>
+                      @if (auth.isAuthenticated()) {
+                        <td>
+                          <button
+                            type="button"
+                            class="ps-btn ps-btn-ghost px-1.5"
+                            [attr.aria-label]="'Edit ' + commodity.name"
+                            (click)="startEdit(commodity)"
+                          >
+                            <ps-icon name="list" [size]="13" />
+                          </button>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      </div>
+    }
+  }
+</div>

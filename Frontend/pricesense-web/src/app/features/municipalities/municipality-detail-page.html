@@ -1,0 +1,570 @@
+@let loaded = profile.hasValue() ? profile.value() : null;
+
+<ps-page-header
+  [title]="loaded ? loaded.municipality.name : 'Municipality'"
+  [subtitle]="
+    loaded
+      ? loaded.municipality.coastalWaters +
+        ' · ' +
+        formatNumber(loaded.municipality.population) +
+        ' residents · income class ' +
+        loaded.municipality.incomeClass
+      : null
+  "
+>
+  <div slot="actions">
+    <a routerLink="/municipalities" class="ps-btn ps-btn-secondary">All municipalities</a>
+  </div>
+
+  <div slot="filters" class="flex flex-wrap items-end gap-3 px-6 pb-4">
+    <div class="flex w-40 flex-col gap-1.5">
+      <label class="ps-label" for="from">From</label>
+      <input
+        id="from"
+        class="ps-input"
+        type="month"
+        [value]="from()"
+        (change)="onFromChange($any($event.target).value)"
+      />
+    </div>
+    <div class="flex w-40 flex-col gap-1.5">
+      <label class="ps-label" for="to">To</label>
+      <input
+        id="to"
+        class="ps-input"
+        type="month"
+        [value]="to()"
+        (change)="onToChange($any($event.target).value)"
+      />
+    </div>
+    @if (hasRange()) {
+      <button type="button" class="ps-btn ps-btn-ghost" (click)="clearRange()">
+        <ps-icon name="close" [size]="13" />
+        Full history
+      </button>
+    }
+  </div>
+</ps-page-header>
+
+<div class="px-6 py-5">
+  @if (profile.isLoading()) {
+    <div class="ps-card"><ps-loading [lines]="6" /></div>
+  } @else if (profile.error()) {
+    <div class="ps-card">
+      <ps-error
+        message="This municipality's profile could not be loaded."
+        [showRetry]="true"
+        (retry)="profile.reload()"
+      />
+    </div>
+  } @else if (loaded) {
+    @let data = loaded;
+
+    <!-- Headline -->
+    <section class="ps-card mb-4" aria-label="Headline figures">
+      <div class="grid grid-cols-2 gap-x-6 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-5">
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Price level, year on year</span>
+          <span class="ps-metric">
+            <ps-delta [value]="data.changeLast12MonthsPercent" [large]="true" />
+          </span>
+          <span class="text-xs text-ink-500">
+            average monitored commodity
+          </span>
+        </div>
+        <ps-metric
+          label="Cheapest in cluster"
+          [value]="formatNumber(data.standing.cheapestCount) + ' of ' + formatNumber(data.standing.commoditiesCompared)"
+          caption="commodities"
+          [compact]="true"
+        />
+        <ps-metric
+          label="Dearest in cluster"
+          [value]="formatNumber(data.standing.dearestCount) + ' of ' + formatNumber(data.standing.commoditiesCompared)"
+          caption="commodities"
+          [compact]="true"
+        />
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Versus cluster average</span>
+          <span class="ps-metric" style="font-size: 1.125rem">
+            <ps-delta [value]="data.standing.averageDeviationFromClusterPercent" />
+          </span>
+          <span class="text-xs text-ink-500">across all commodities</span>
+        </div>
+        <div class="flex flex-col gap-1">
+          <span class="ps-label">Versus province</span>
+          <span class="ps-metric" style="font-size: 1.125rem">
+            <ps-delta [value]="data.standing.averageDeviationFromProvincePercent" />
+          </span>
+          <span class="text-xs text-ink-500">
+            {{ formatNumber(data.standing.benchmarkCompared) }} PSA-benchmarked
+          </span>
+        </div>
+      </div>
+
+      <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+        {{ formatNumber(data.coverage.observationCount) }} observations ·
+        {{ formatNumber(data.coverage.commoditiesCovered) }} commodities ·
+        {{ formatPeriod(data.coverage.firstPeriod) }} – {{ formatPeriod(data.coverage.latestPeriod) }} ·
+        prices as of {{ formatPeriodLong(data.coverage.latestPeriod) }}
+      </p>
+    </section>
+
+    @if (data.unavailable.length > 0) {
+      <div class="mb-4 flex items-start gap-2.5 rounded-lg border border-ink-200 bg-white p-4">
+        <span class="mt-0.5 text-ink-400"><ps-icon name="info" [size]="15" /></span>
+        <div class="text-sm text-ink-600">
+          <p class="font-medium text-ink-900">Not computed for this range</p>
+          <ul class="mt-1 flex flex-col gap-1">
+            @for (reason of data.unavailable; track reason) {
+              <li>{{ reason }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+    }
+
+    <!-- Price level over time -->
+    <section class="ps-card mb-4" aria-label="Overall price level">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Overall price level</h2>
+          <p class="ps-card-subtitle">
+            Each commodity indexed to its own price in
+            {{ formatPeriodLong(data.indexBasePeriod) }}, then averaged. An index of 120 means the
+            average monitored commodity costs 20% more than in the base month.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="ps-btn ps-btn-ghost"
+          title="Save this chart as an image"
+          (click)="downloadLevelChart()"
+        >
+          <ps-icon name="download" [size]="13" />
+          Chart
+        </button>
+      </div>
+
+      @if (data.priceLevel.length === 0) {
+        <ps-empty
+          title="No index for this range"
+          detail="An index needs at least three commodities priced in a common base month."
+        />
+      } @else {
+        <div class="p-2">
+          <ps-chart #levelChartRef [option]="levelChart()" [height]="300" />
+        </div>
+
+        <div class="flex flex-col gap-2 border-t border-ink-100 px-4 py-3 text-xs text-ink-500">
+          <p>
+            <strong class="font-medium text-ink-700">This is not the Consumer Price Index.</strong>
+            It is an unweighted average: every commodity counts equally, because no household
+            consumption basket is published for these municipalities and inventing weights would
+            produce a figure that could not be reproduced from the stored observations. The PSA
+            Consumer Price Index is weighted and is a different measure.
+          </p>
+          <p>
+            The headline figure above compares the latest month with the
+            <strong class="font-medium text-ink-700">same month a year earlier</strong>, so seasonality
+            cancels. Comparing the base month to the latest would compare
+            {{ formatPeriodLong(data.indexBasePeriod) }} with
+            {{ formatPeriodLong(data.coverage.latestPeriod) }} — different points in the year — and on
+            this dataset that reads as
+            {{
+              data.changeSinceBasePercent !== null
+                ? (data.changeSinceBasePercent > 0 ? '+' : '') + data.changeSinceBasePercent.toFixed(1) + '%'
+                : 'no change'
+            }}, which is a seasonal artefact rather than a trend.
+          </p>
+        </div>
+      }
+    </section>
+
+    <!-- Category movement -->
+    <section class="ps-card mb-4" aria-label="Movement by commodity group">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Which part of the basket moved</h2>
+          <p class="ps-card-subtitle">
+            Indexed change per commodity group over the selected range. Groups move for different
+            reasons, which a single average hides.
+          </p>
+        </div>
+        @if (data.categories.length > 0) {
+          <button
+            type="button"
+            class="ps-btn ps-btn-ghost"
+            title="Save this chart as an image"
+            (click)="downloadCategoryChart()"
+          >
+            <ps-icon name="download" [size]="13" />
+            Chart
+          </button>
+        }
+      </div>
+
+      @if (data.categories.length === 0) {
+        <ps-empty title="No group-level index" detail="No commodity group has enough data in this range." />
+      } @else {
+        <div class="p-2">
+          <ps-chart #categoryChartRef [option]="categoryChart()" [height]="260" />
+        </div>
+        <p class="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500">
+          Measured from the base month, so these carry the same seasonal caveat as the chart above when
+          the range starts and ends in different calendar months.
+        </p>
+      }
+    </section>
+
+    <!-- Stability and watch list -->
+    <div class="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <section class="ps-card" aria-label="Price stability">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">How stable prices are here</h2>
+            <p class="ps-card-subtitle">
+              Commodities by volatility band, shown as a distribution rather than an average so the
+              spread is visible.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3 p-4">
+          @for (band of data.volatilityDistribution; track band.band) {
+            <div class="flex items-center gap-3">
+              <span class="w-24 shrink-0 text-sm text-ink-700">{{ humanizeEnum(band.band) }}</span>
+              <div class="h-2 flex-1 rounded-full bg-ink-100">
+                <span
+                  class="block h-2 rounded-full bg-primary"
+                  [style.width.%]="
+                    data.coverage.commoditiesCovered > 0
+                      ? (band.count / data.coverage.commoditiesCovered) * 100
+                      : 0
+                  "
+                ></span>
+              </div>
+              <span class="w-8 shrink-0 text-right tnum text-sm text-ink-700">{{ band.count }}</span>
+            </div>
+          }
+        </div>
+
+        @if (data.mostVolatile.length > 0) {
+          <div class="border-t border-ink-100">
+            <table class="ps-table">
+              <thead>
+                <tr>
+                  <th scope="col">Least stable commodity</th>
+                  <th scope="col" class="num">Monthly variation</th>
+                  <th scope="col">Band</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.mostVolatile; track item.commodityId) {
+                  <tr>
+                    <td class="font-medium text-ink-900">{{ item.commodityName }}</td>
+                    <td class="num">{{ item.volatilityPercent.toFixed(2) }}%</td>
+                    <td>
+                      <span class="ps-badge" [class]="bandBadge(item.volatilityClass)">
+                        {{ humanizeEnum(item.volatilityClass) }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="ps-card" aria-label="What to watch">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">What to watch here</h2>
+            <p class="ps-card-subtitle">
+              Price pressure across all commodities, then anything abnormal in the last twelve months.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 p-4">
+          @for (band of data.pressureDistribution; track band.band) {
+            <span class="ps-badge" [class]="bandBadge(band.band)">
+              {{ humanizeEnum(band.band) }}: {{ band.count }}
+            </span>
+          }
+        </div>
+
+        @if (data.underStrongPressure.length > 0) {
+          <div class="border-t border-ink-100">
+            <table class="ps-table">
+              <thead>
+                <tr>
+                  <th scope="col">Under strong upward pressure</th>
+                  <th scope="col" class="num">Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.underStrongPressure; track item.commodityId) {
+                  <tr>
+                    <td class="font-medium text-ink-900">{{ item.commodityName }}</td>
+                    <td class="num">
+                      <span class="ps-badge ps-badge-rise">{{ item.score.toFixed(0) }} / 100</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="border-t border-ink-100">
+          @if (data.recentAnomalies.length === 0) {
+            <p class="flex items-center gap-1.5 p-4 text-sm text-ink-600">
+              <span class="text-fall"><ps-icon name="check" [size]="14" /></span>
+              No abnormal movements detected in the last twelve months.
+            </p>
+          } @else {
+            <table class="ps-table">
+              <thead>
+                <tr>
+                  <th scope="col">Abnormal movement</th>
+                  <th scope="col">Period</th>
+                  <th scope="col" class="num">Change</th>
+                  <th scope="col">Severity</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.recentAnomalies; track $index) {
+                  <tr>
+                    <td class="font-medium text-ink-900">{{ item.commodityName }}</td>
+                    <td>{{ formatPeriod(item.period) }}</td>
+                    <td class="num"><ps-delta [value]="item.changePercent" /></td>
+                    <td>
+                      <span class="ps-badge" [class]="severityBadge(item.severity)">
+                        {{ item.severity }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      </section>
+    </div>
+
+    <!-- Largest movers -->
+    <div class="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <section class="ps-card" aria-label="Largest increases">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Largest increases</h2>
+            <p class="ps-card-subtitle">First to last recorded month in the range.</p>
+          </div>
+        </div>
+        <table class="ps-table">
+          <thead>
+            <tr>
+              <th scope="col">Commodity</th>
+              <th scope="col" class="num">From</th>
+              <th scope="col" class="num">To</th>
+              <th scope="col" class="num">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of data.largestIncreases; track item.commodityId) {
+              <tr>
+                <td class="font-medium text-ink-900">{{ item.commodityName }}</td>
+                <td class="num">{{ formatMoney(item.firstPrice) }}</td>
+                <td class="num">{{ formatMoney(item.latestPrice) }}</td>
+                <td class="num"><ps-delta [value]="item.changePercent" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section class="ps-card" aria-label="Largest decreases">
+        <div class="ps-card-header">
+          <div>
+            <h2 class="ps-card-title">Largest decreases</h2>
+            <p class="ps-card-subtitle">First to last recorded month in the range.</p>
+          </div>
+        </div>
+        <table class="ps-table">
+          <thead>
+            <tr>
+              <th scope="col">Commodity</th>
+              <th scope="col" class="num">From</th>
+              <th scope="col" class="num">To</th>
+              <th scope="col" class="num">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of data.largestDecreases; track item.commodityId) {
+              <tr>
+                <td class="font-medium text-ink-900">{{ item.commodityName }}</td>
+                <td class="num">{{ formatMoney(item.firstPrice) }}</td>
+                <td class="num">{{ formatMoney(item.latestPrice) }}</td>
+                <td class="num"><ps-delta [value]="item.changePercent" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <!-- Commodity standings -->
+    <section class="ps-card" aria-label="Position on every commodity">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">Position on every commodity</h2>
+          <p class="ps-card-subtitle">
+            {{ formatPeriodLong(data.coverage.latestPeriod) }} prices, ranked against the other
+            municipalities and against the published provincial figure. Rank 1 is the cheapest.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="flex w-44 flex-col gap-1.5">
+            <label class="ps-label" for="sort">Order by</label>
+            <select
+              id="sort"
+              class="ps-select"
+              [value]="standingSort()"
+              (change)="onSortChange($any($event.target).value)"
+            >
+              <option value="category">Commodity group</option>
+              <option value="cheapest">Cheapest first</option>
+              <option value="dearest">Dearest first</option>
+              <option value="vsProvince">Furthest above province</option>
+            </select>
+          </div>
+          <button type="button" class="ps-btn ps-btn-secondary" (click)="exportStandings()">
+            <ps-icon name="download" [size]="14" />
+            Export
+          </button>
+        </div>
+      </div>
+
+      @if (sortedStandings().length === 0) {
+        <ps-empty title="No comparison available" detail="No commodity has prices in this range." />
+      } @else {
+        <div class="max-h-[32rem] overflow-y-auto">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th scope="col">Commodity</th>
+                <th scope="col">Group</th>
+                <th scope="col" class="num">Price</th>
+                <th scope="col">Rank</th>
+                <th scope="col" class="num">vs cluster</th>
+                <th scope="col" class="num">Province</th>
+                <th scope="col" class="num">vs province</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of sortedStandings(); track row.commodityId) {
+                <tr>
+                  <td class="font-medium text-ink-900">
+                    {{ row.commodityName }}
+                    @if (row.localName) {
+                      <span class="font-normal text-ink-500">({{ row.localName }})</span>
+                    }
+                  </td>
+                  <td class="text-ink-500">{{ humanizeEnum(row.category) }}</td>
+                  <td class="num">{{ formatMoney(row.price) }}</td>
+                  <td>
+                    <span class="ps-badge" [class]="rankBadge(row.rank, row.ofMunicipalities)">
+                      {{ row.rank }} of {{ row.ofMunicipalities }}
+                    </span>
+                  </td>
+                  <td class="num"><ps-delta [value]="row.deviationFromClusterPercent" /></td>
+                  <td class="num text-ink-600">
+                    {{ row.provincialPrice !== null ? formatMoney(row.provincialPrice) : '—' }}
+                  </td>
+                  <td class="num"><ps-delta [value]="row.deviationFromProvincePercent" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- Municipal context -->
+    <section class="ps-card mt-4" aria-label="Municipal context">
+      <div class="ps-card-header">
+        <div>
+          <h2 class="ps-card-title">About {{ data.municipality.name }}</h2>
+          <p class="ps-card-subtitle">
+            Philippine Statistics Authority figures. See
+            <a routerLink="/data/sources" class="text-primary hover:underline">data sources</a> for
+            citations.
+          </p>
+        </div>
+        <span class="ps-badge ps-badge-neutral">PSGC {{ data.municipality.psgcCode }}</span>
+      </div>
+
+      <dl class="grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm md:grid-cols-4">
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Population</dt>
+          <dd class="tnum font-semibold text-ink-900">{{ formatNumber(data.municipality.population) }}</dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Households</dt>
+          <dd class="tnum font-semibold text-ink-900">{{ formatNumber(data.municipality.households) }}</dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Land area</dt>
+          <dd class="tnum text-ink-800">{{ formatNumber(data.municipality.landAreaSqKm, 2) }} km²</dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Density</dt>
+          <dd class="tnum text-ink-800">
+            {{ formatNumber(data.municipality.populationDensity, 1) }} / km²
+          </dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Barangays</dt>
+          <dd class="tnum text-ink-800">{{ data.municipality.barangays }}</dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Income class</dt>
+          <dd class="text-ink-800">{{ data.municipality.incomeClass }}</dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Poverty incidence (2023)</dt>
+          <dd class="tnum text-ink-800">
+            {{ formatNumber(data.municipality.povertyIncidencePercent, 2) }}%
+          </dd>
+          <dd class="tnum text-[11px] text-ink-500">
+            90% interval {{ formatNumber(data.municipality.povertyIncidenceLower90, 2) }}–{{
+              formatNumber(data.municipality.povertyIncidenceUpper90, 2)
+            }}%
+          </dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="ps-label">Coast</dt>
+          <dd class="text-ink-800">{{ data.municipality.coastalWaters }}</dd>
+        </div>
+      </dl>
+
+      @if (data.municipality.economicProfile) {
+        <p class="border-t border-ink-100 px-4 py-3 text-sm text-ink-600">
+          {{ data.municipality.economicProfile }}
+        </p>
+      }
+
+      <p class="border-t border-ink-100 px-4 py-3 text-xs leading-relaxed text-ink-500">
+        Population, households and barangays are the 2024 Census of Population, reference date 1 July
+        2024. Land area is the figure PSA published with that census; dividing the population by it
+        reproduces the density PSA prints, and it supersedes the noticeably different area in PSA's 2015
+        Census Report No.&nbsp;3. Poverty incidence is a <strong class="font-medium text-ink-700">modelled
+        small-area estimate</strong>, not a direct measurement, which is why its 90% interval is shown
+        beside it — and why the five municipalities are never ranked against each other on that figure
+        here, since their intervals overlap.
+      </p>
+    </section>
+  }
+</div>
